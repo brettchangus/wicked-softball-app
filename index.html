@@ -5235,8 +5235,9 @@ async function manualRefresh(btn) {
   if (!el) return;
   const THRESHOLD = 70, MAX = 110, DAMP = 0.5;
   let startY = 0, startX = 0, pulling = false, dy = 0;
-  // Don't hijack the gesture underneath the history modal or the derby overlay.
-  const blocked = () => _refreshing || !!document.querySelector('.modal-overlay.open, #mgOverlay.open');
+  // Let open modals handle their own scrolling without triggering a page refresh.
+  const blocked = () => _refreshing || document.body.classList.contains('scout-open')
+    || !!document.querySelector('.modal-overlay.open, #mgOverlay.open');
   const setPull = (d, spin) => {
     el.style.transform = `translateX(-50%) translateY(${d}px)`;
     el.style.opacity = d <= 0 ? 0 : Math.min(1, d / THRESHOLD);
@@ -5255,7 +5256,7 @@ async function manualRefresh(btn) {
     if (Math.abs(deltaX) > Math.abs(deltaY)) { pulling = false; setPull(0); return; }
     // Re-check the scroll position every move: iOS lets scrollY go negative during
     // the rubber-band, and the user may have scrolled away since touchstart.
-    if (deltaY <= 0 || window.scrollY > 0) { pulling = false; setPull(0); return; }
+    if (blocked() || deltaY <= 0 || window.scrollY > 0) { pulling = false; setPull(0); return; }
     e.preventDefault();                 // requires the passive:false below
     dy = Math.min(MAX, deltaY * DAMP);  // damped so the pull feels like resistance
     setPull(dy);
@@ -5263,7 +5264,7 @@ async function manualRefresh(btn) {
   addEventListener('touchend', () => {
     if (!pulling) return;
     pulling = false;
-    if (dy < THRESHOLD) { setPull(0); return; }
+    if (blocked() || dy < THRESHOLD) { setPull(0); return; }
     // Keep the spinner showing until the reload replaces the page.
     setPull(THRESHOLD, true);
     location.reload();
