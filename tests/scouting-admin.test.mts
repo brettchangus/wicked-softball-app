@@ -57,6 +57,27 @@ test('reader serves saved reports only and rejects a corrected GameChanger ident
   const season=await readSeason(ctx.teamKey,ctx.seasonKey);season.events[ctx.eventKey].config.gameChangerTeams.future='https://web.gc.com/teams/corrected';await writeSeason(season);
   assert.equal((await reader(new Request('http://localhost/api/scouting-report?'+query))).status,409);
 });
+
+test('version 3 reports survive deployment and use the corrected pregame cutoff on read',async()=>{
+  const ctx=await setup();
+  await writeStructure(ctx.eventId,{meta:{providerTeamId:'me'},pools:{A:{teams:[{id:'me',name:'Me'},{id:'future',name:'Future'}],games:[{key:'pool',hid:'me',aid:'future',t:'2026-10-10T18:00:00Z'}]}},brackets:[]},ctx.scope);
+  const report={...saved('future'),methodVersion:3,asOf:'2026-10-15T00:00:00Z'};
+  const game=(id:string,date:string)=>({id,date,opponent:'Other',opponentId:null,opponentPublicId:null,rf:2,ra:0,kind:'competitive',source:'test',innings:[],boxScore:false,hitters:[],pitchers:[],warnings:[]});
+  report.collection.games=[game('before','2026-10-09T18:00:00Z'),game('after','2026-10-11T18:00:00Z')];
+  await saveScoutingReport(ctx.scope,report);
+  const query=new URLSearchParams({team:ctx.teamKey,season:ctx.seasonKey,eventKey:ctx.eventKey,opponent:'future'});
+  const res=await reader(new Request('http://localhost/api/scouting-report?'+query));
+  assert.equal(res.status,200);
+  const shown=(await res.json()).report;
+  assert.equal(shown.asOf,'2026-10-10T18:00:00.000Z');
+  assert.deepEqual(shown.views.All.games.map((g:any)=>g.id),['before']);
+  const {default:snapshot}=await import('../netlify/functions/snapshot.js');
+  const snap=await (await snapshot(new Request('http://localhost/api/snapshot?'+query))).json();
+  assert.ok(snap.scoutingReports.some((r:any)=>r.id==='future'));
+  const adminView=await (await post({...ctx.scope,action:'viewScoutingReport',opponentId:'future'})).json();
+  assert.equal(adminView.ok,true);
+  assert.equal((await readScoutingReport(ctx.scope,'future'))?.asOf,report.asOf,'saved report stays unchanged');
+});
 test('saving a refreshed report preserves the original date and stores a frozen version',async()=>{
   const ctx=await setup();const first=saved('future');await saveScoutingReport(ctx.scope,first);
   await saveScoutingReport(ctx.scope,{...first,refreshedAt:'2026-10-14T00:00:00Z'});

@@ -69,6 +69,9 @@ test('one currency check covers method, GameChanger link and class revision',()=
   const report={id:'opp',methodVersion:SCOUTING_METHOD_VERSION,sourceUrl:'https://web.gc.com/teams/a',levelRevision:'rev1'};
   const links={opp:'https://web.gc.com/teams/a'};
   assert.equal(scoutingReportStaleReason(report,links,'rev1'),null);
+  assert.equal(scoutingReportStaleReason({...report,methodVersion:3},links,'rev1'),null);
+  assert.equal(scoutingReportStaleReason({...report,methodVersion:3},{},'rev1'),'link');
+  assert.equal(scoutingReportStaleReason({...report,methodVersion:3},links,'rev2'),'classes');
   assert.equal(scoutingReportStaleReason({...report,methodVersion:1},links,'rev1'),'method');
   assert.equal(scoutingReportStaleReason(report,{opp:'https://web.gc.com/teams/corrected'},'rev1'),'link');
   assert.equal(scoutingReportStaleReason(report,{},'rev1'),'link');

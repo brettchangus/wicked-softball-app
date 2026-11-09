@@ -13,7 +13,8 @@ export const SCOUTING_METHOD_VERSION=4;
 // links=null when the tournament structure is unavailable, so the link check is skipped.
 export type ScoutingStaleReason='method'|'link'|'classes';
 export function scoutingReportStaleReason(report:{id:string;methodVersion?:number;sourceUrl:string;levelRevision?:string|null},links:Record<string,string>|null,identityRev:string|null|undefined):ScoutingStaleReason|null{
-  if(report.methodVersion!==SCOUTING_METHOD_VERSION)return 'method';
+  // Version 3 stores the same game collection; current views and cutoffs are derived on read.
+  if(report.methodVersion!==3&&report.methodVersion!==SCOUTING_METHOD_VERSION)return 'method';
   if(links&&links[report.id]!==report.sourceUrl)return 'link';
   if((report.levelRevision||null)!==(identityRev||null))return 'classes';
   return null;

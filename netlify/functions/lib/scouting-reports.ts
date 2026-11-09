@@ -172,6 +172,16 @@ async function scoutedTeamRating(snap:Raw,teamId:string):Promise<TeamRating|null
 // `structure` is the tournament's structure or merged snapshot (pools and meta), or null.
 export async function presentScoutingReport(context:Raw,report:SavedReport,structure:Raw|null){
   const id=report.opponent.id;
+  // Older reports may have missed a pool meeting when finding the pregame cutoff. Reapply
+  // the current pool schedule to saved data, without fetching or overwriting the report.
+  const myId=String(structure?.meta?.providerTeamId||'');
+  const poolTimes=(Object.values(structure?.pools||{}) as Raw[]).flatMap(pool=>pool.games||pool.schedule||[])
+    .filter((g:Raw)=>(String(g.hid||g.topTeamID)===myId&&String(g.aid||g.botTeamID)===id)||(String(g.aid||g.botTeamID)===myId&&String(g.hid||g.topTeamID)===id))
+    .map((g:Raw)=>tournamentTimestamp(g.time||g.t||g.dateTime));
+  const firstPitch=[report.opponent.firstPitch,...poolTimes].filter((date):date is string=>!!date&&Number.isFinite(Date.parse(date))).sort((a,b)=>Date.parse(a)-Date.parse(b))[0];
+  if(firstPitch&&Date.parse(firstPitch)<Date.parse(report.asOf)){
+    report={...report,asOf:firstPitch,history:{...report.history,meetings:report.history.meetings.filter((meeting:any)=>Date.parse(meeting.date)<Date.parse(firstPitch))}};
+  }
   // Classes set in the Opponents editor (display overrides, this tournament only): one on the scouted
   // team wins over NorCal's for its stars and summary, and the rest apply to the games it played.
   // One equal to the team's calculated class is no override (resolveTeamDisplay drops it).
@@ -243,7 +253,7 @@ export async function scoutingAction(context:Raw,action:string,body:Raw){
   const {snap,eligibility,reports}=await scoutingState(context);
   if(action==='getScoutingReports')return {ok:true,...eligibility,reports};
   const id=String(body.opponentId||'');
-  if(action==='viewScoutingReport'){const report=await readScoutingReport(context.scope,id);return report?(report.methodVersion===SCOUTING_METHOD_VERSION?{ok:true,report:await presentScoutingReport(context,report,snap)}:{error:'The report settings changed. Refresh this scouting report.'}):{error:'Scouting report not found.'};}
+  if(action==='viewScoutingReport'){const report=await readScoutingReport(context.scope,id);return report?((report.methodVersion===3||report.methodVersion===SCOUTING_METHOD_VERSION)?{ok:true,report:await presentScoutingReport(context,report,snap)}:{error:'The report settings changed. Refresh this scouting report.'}):{error:'Scouting report not found.'};}
   if(action==='deleteScoutingReport'){if(!reports.some(r=>r.id===id))return {error:'Scouting report not found.'};await deleteScoutingReport(context.scope,id);return {ok:true};}
   if(!snap)return {error:'The tournament schedule is not available yet.'};
   const token=String(body.gcToken||'').trim();
