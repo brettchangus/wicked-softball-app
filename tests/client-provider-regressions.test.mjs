@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import TournamentProjection from '../assets/projections.js';
+import { gameChangerAppUrl } from './helpers/gamechanger-links.mjs';
 // Normalized to LF: Windows checkouts (core.autocrlf) have CRLF, and the extraction regexes below
 // match line ends with \n.
 const source = fs.readFileSync(new URL('../index.html',import.meta.url),'utf8').replace(/\r\n/g,'\n');
@@ -221,7 +222,7 @@ test('a linked GameChanger record opens the app route and an absent record stays
   const record=client('gameChangerRecordHtml',{
     GAMECHANGER_RECORDS:{ opponent:{ win:5, loss:5, tie:1 } },
     GAMECHANGER_TEAMS:{ opponent:'https://web.gc.com/teams/example-profile?pid=Copy' },
-    gameChangerAppUrl:url=>`https://web.gc.com/teams/${/\/teams\/([^/?#]+)/.exec(url)?.[1]}/team`,
+    gameChangerAppUrl,
   });
   assert.match(record('opponent'), /href="https:\/\/web\.gc\.com\/teams\/example-profile\/team"/);
   assert.match(record('opponent'), /target="blank"/);
@@ -529,7 +530,7 @@ test('registered-team popup uses our team ID for Wicked GameChanger link',()=>{
     registeredTeamIsOurs:client('registeredTeamIsOurs',{splitRosterName}),
     historyEsc:value=>String(value), document:{getElementById:id=>nodes[id]}
   };
-  globals.gameChangerAppUrl=client('gameChangerAppUrl');
+  globals.gameChangerAppUrl=gameChangerAppUrl;
   globals.gameChangerLocationHtml=client('gameChangerLocationHtml',globals);
   globals.setTeamModalHeader=client('setTeamModalHeader',globals);
   globals.teamModalLinksHtml=client('teamModalLinksHtml',globals);

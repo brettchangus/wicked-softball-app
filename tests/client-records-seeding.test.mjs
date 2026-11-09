@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import TournamentProjection from '../assets/projections.js';
+import { gameChangerAppUrl } from './helpers/gamechanger-links.mjs';
 const source = fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 function client(name, globals={}) {
   const start=source.indexOf(`function ${name}(`);
@@ -78,7 +79,7 @@ test('coach and GameChanger location share one escaped secondary line',()=>{
 test('Next Game renders both record columns and links only the GC record',()=>{
   const records=client('gameChangerRecordHtml',{
     GAMECHANGER_RECORDS:{ours:{win:24,loss:8,tie:1}},GAMECHANGER_TEAMS:{ours:'https://web.gc.com/teams/example'},
-    gameChangerAppUrl:client('gameChangerAppUrl')
+    gameChangerAppUrl
   });
   const name=client('nextTeamNameHtml',{gameChangerLocationHtml:()=>'',gameChangerLinkHtml:()=>{throw Error('obsolete inline GC logo');}});
   const render=client('nextTeamRowHtml',{

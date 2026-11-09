@@ -146,6 +146,13 @@ function scoutPitchers(view){
     +bar('K%',p.metrics.kRate)+bar('BB%',p.metrics.bbRate,'bb')+(p.badges.length?'<div>'+scoutFlags(p.badges)+'</div>':'')+'</div>').join(''))
     +'<p class="sr-foot">IP = innings pitched (.1 is one out, .2 is two outs). ERA = earned runs per seven innings. WHIP = hits plus walks per inning. K = strikeouts. BB = walks issued. BF = batters faced. Highlights need two appearances and at least 4 batters faced per game in the report. Strikeout leader also needs a strikeout rate of 20% or more, and Low walk rate a walk rate of 15% or less. The starting pitcher is not confirmed.</p>';
 }
+// The href and target for a link to a team's page. A GameChanger team page (profile, schedule, ...)
+// opens the team in the app (gameChangerAppUrl and the named tab, see gamechanger-links.js); any other
+// page opens in a new tab. Not for box scores: the app route would replace the game with the team page.
+function scoutTeamLinkAttrs(url){
+  const app=gameChangerAppUrl(url);
+  return app?'href="'+scoutEsc(app)+'" target="blank"':'href="'+scoutEsc(url)+'" target="_blank" rel="noopener"';
+}
 // Games tab: each game with its opponent's class evidence, our past meetings, and scorebook notes.
 function scoutGames(report,view){
   const canEdit=typeof editScoutingCompetition==='function';
@@ -155,7 +162,7 @@ function scoutGames(report,view){
     // An admin's class names the class it was set to, e.g. "C - admin verified".
     const basis=level.basis||'B by default';
     const why=[scoutEsc(basis==='Coach classification'?(level.group||'B')+' - '+SCOUT_BASIS[basis]:SCOUT_BASIS[basis]||basis)];
-    if(level.source)why.push('<a href="'+scoutEsc(level.source)+'" target="_blank" rel="noopener">class source</a>');
+    if(level.source)why.push('<a '+scoutTeamLinkAttrs(level.source)+'>class source</a>');
     if(level.share!=null)why.push(level.largeLosses+'/'+level.games+' losses by 8+');
     if(level.reason)why.push(scoutEsc(level.reason));
     return '<div class="sr-g" data-scout-game-row="'+scoutEsc(g.id)+'" tabindex="-1"><div class="d">'+day(g.date)+'</div><div class="o">'+scoutEsc(g.opponent)+'<span class="sr-cls">'+scoutEsc(level.group||'B')+'</span>'
@@ -172,9 +179,9 @@ function scoutGames(report,view){
   return html;
 }
 // The row under the team name: the NorCal class badge (only when NorCal names a class) and links to
-// the team's GameChanger and NorCal pages (each only when known).
+// the team's GameChanger and NorCal pages (each only when known; GameChanger opens the app).
 function scoutLinks(report){
-  const link=(url,label)=>'<a class="sr-lk" href="'+scoutEsc(url)+'" target="_blank" rel="noopener">'+label+' <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i><span class="sr-only"> (opens in a new tab)</span></a>';
+  const link=(url,label)=>'<a class="sr-lk" '+scoutTeamLinkAttrs(url)+'>'+label+' <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i><span class="sr-only"> (opens in a new tab)</span></a>';
   const parts=[];
   if(report.norcal?.level)parts.push('<span class="sr-lvl'+(/^\d*\s*C$/.test(report.norcal.level)?' c':/rec/i.test(report.norcal.level)?' rec':'')+'">NorCal <b>'+scoutEsc(report.norcal.level)+'</b></span>');
   if(report.sourceUrl)parts.push(link(report.sourceUrl,'GameChanger'));

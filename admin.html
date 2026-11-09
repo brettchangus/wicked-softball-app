@@ -2138,6 +2138,7 @@ if (adminKey()) unlock();
 </script>
 
 <div class="modal-bg" id="scoutLevelBg" role="dialog" aria-modal="true" aria-labelledby="scoutLevelTitle" style="z-index:320"><div class="modal"><h3 id="scoutLevelTitle">Opponent class</h3><p class="note" id="scoutLevelName"></p><label for="scoutLevelChoice">Class</label><select id="scoutLevelChoice"><option value="">Automatic — tournament class or season results</option><option value="provider">Link verified NorCal profile</option><option value="B">B — coach review</option><option value="C">C — coach review</option></select><label for="scoutLevelSource">NorCal team profile URL (when linking a profile)</label><input id="scoutLevelSource" type="url" placeholder="https://norcal.registerplay.com/pages/team/detail/…"><label for="scoutLevelReason">Reason / team match details</label><input id="scoutLevelReason" type="text" maxlength="500" placeholder="Confirm the age, coach and current roster"><p class="note">Use a profile only after verifying it is this team and roster. Applies throughout the selected season. Refresh reports after saving.</p><div class="acts"><button class="ghost" id="scoutLevelCancel">Cancel</button><button id="scoutLevelSave">Save class</button></div></div></div>
+<script src="/assets/gamechanger-links.js"></script>
 <script src="/assets/scouting-report.js"></script>
 <script>
 let SCOUT_CLASSIFY=null;

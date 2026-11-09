@@ -1245,6 +1245,7 @@ a.t-row:hover{background:var(--border);border-radius:6px;}
 </div>
 
 <script src="/assets/projections.js"></script>
+<script src="/assets/gamechanger-links.js"></script>
 <script>
 // ============================================================
 // ALL DATA
@@ -1418,10 +1419,6 @@ let GAMECHANGER_LOCATIONS = {}; // provider team id → saved GameChanger city/s
 let TEAM_DISPLAY = {};
 let PENDING_AST_META = null;
 let AST_TEAM_NAME = '';
-function gameChangerAppUrl(url) {
-  const gcTeamId = /^https:\/\/web\.gc\.com\/teams\/([^/?#]+)/i.exec(url || '')?.[1];
-  return gcTeamId ? `https://web.gc.com/teams/${encodeURIComponent(gcTeamId)}/team` : '';
-}
 function nextTeamNameHtml(nameHtml, teamId, teamName) {
   return `<span class="nxt-team-name-line">${nameHtml}</span>${gameChangerLocationHtml(teamId, teamName)}`;
 }
