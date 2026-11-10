@@ -3,11 +3,12 @@
 // - Window-gated: only does live work during the event date window (Pacific). The actual
 //   score-pull (per-pool/bracket skipping, push on the completed transition) lives in
 //   lib/scores.js so the admin "pull scores now" button can trigger it on demand too.
-// - Pending schedules are rediscovered hourly, including weekdays. Published Tourney Machine and
+// - Pending schedules are rediscovered every 15 minutes in the week before play, hourly before
+//   that (pendingScheduleCheckInterval), including weekdays. Published Tourney Machine and
 //   NorCal schedules refresh hourly in the week before play and every five minutes during the event.
 // - GameChanger season records (tokenless public profiles) refresh every 3 hours, and every
 //   30 minutes from the tournament's first day through its last.
-import { buildProviderStructure, structureIsCurrent, norcalScheduleRefreshDue, applyNorcalScheduleRefresh, isTournamentDay } from './lib/providers.js';
+import { buildProviderStructure, structureIsCurrent, norcalScheduleRefreshDue, applyNorcalScheduleRefresh, isTournamentDay, pendingScheduleCheckInterval } from './lib/providers.js';
 import { listSeasonContexts, readStructure, writeStructure, readOverrides, recordScheduleChanges, readSetupAttempt, writeSetupAttempt, clearSetupAttempt, readGameChangerRecords } from './lib/snapshot.js';
 import { hasScheduleChanges, scheduleLogEntry, unconfirmedLogEntry, appliesScheduleChanges } from './lib/schedule-changes.js';
 import { SETUP_VERSION } from './lib/tournament.js';
@@ -33,14 +34,17 @@ export default async function handler() {
     // A frozen schedule (appliesScheduleChanges) changes only through Re-run setup: no rebuild, no
     // refresh. There is nothing to freeze before the schedule is published.
     const frozen = Boolean(structure && !structure.meta?.schedulePending && !appliesScheduleChanges(event));
+    // An unpublished schedule is looked for every 15 minutes in the week before the tournament,
+    // hourly otherwise (pendingScheduleCheckInterval); a failed look waits the same interval.
+    const pendingInterval = pendingScheduleCheckInterval(structure?.meta, todayPT);
     if (!frozen && (!structureIsCurrent(structure, eventId, team, selection) || (structure?.meta?.schedulePending
-      && Date.now() - Date.parse(structure.meta.generatedAt || 0) >= 3600000))) {
+      && Date.now() - Date.parse(structure.meta.generatedAt || 0) >= pendingInterval))) {
       // Only defer while there is nothing live to poll (no structure yet, or a pending schedule).
       // A published-but-outdated structure keeps retrying every tick so a transient failure
       // doesn't pause score checks for an hour mid-event.
       const attempt = !structure || structure.meta?.schedulePending ? await readSetupAttempt(scope) : null;
       if (attempt?.eventId === eventId && attempt?.setupVersion === SETUP_VERSION
-        && Date.now() - Date.parse(attempt.attemptedAt) < 3600000) {
+        && Date.now() - Date.parse(attempt.attemptedAt) < pendingInterval) {
         outcomes.push(`${context.teamKey}/${context.seasonKey}: setup retry deferred`);
         continue;
       }
@@ -51,6 +55,7 @@ export default async function handler() {
         // Only failures defer the next attempt; a success must not block a later rebuild.
         await clearSetupAttempt(scope);
       } catch (error) {
+        logFailure(context, 'setup', error);
         outcomes.push(`${context.teamKey}/${context.seasonKey}: setup failed`);
         continue;
       }
@@ -90,6 +95,7 @@ export default async function handler() {
         // than every tick (a pending removal would otherwise make the refresh due on every check).
         // On tournament days the refresh is due on every check, failed or not: a schedule change
         // should show within minutes once NorCal recovers.
+        logFailure(context, 'schedule refresh', error);
         const { pendingScheduleChange, ...meta } = structure.meta;
         structure = { ...structure, meta:{ ...meta, scheduleCheckedAt:checkedAt } };
         outcomes.push(`${context.teamKey}/${context.seasonKey}: schedule refresh failed`);
@@ -109,10 +115,13 @@ export default async function handler() {
       await runScoreCheck(eventId, structure, { context, force:repollAll });
       outcomes.push(`${context.teamKey}/${context.seasonKey}: checked`);
     } catch (error) {
+      logFailure(context, 'score check', error);
       outcomes.push(`${context.teamKey}/${context.seasonKey}: score check failed`);
     }
   }
   outcomes.push(...(await Promise.all(recordRefreshes)).filter(Boolean));
+  // Netlify doesn't log a scheduled function's response, so the summary goes to the function log.
+  console.log(`check-scores: ${outcomes.join('; ')}`);
   return new Response(outcomes.join('\n'), { status:200 });
 }
 
@@ -128,8 +137,14 @@ async function refreshRecordsIfDue(context, structure, todayPT) {
     const result = await refreshGameChangerRecords(context.scope, links, { now:Date.now() });
     return `${label}: GameChanger records refreshed (${result.checked} checked, ${result.changed} changed, ${result.failed} failed)`;
   } catch (error) {
+    logFailure(context, 'GameChanger records refresh', error);
     return `${label}: GameChanger records refresh failed`;
   }
+}
+
+// Failures are caught so one context can't abort the tick; log them so they show in the function log.
+function logFailure(context, step, error) {
+  console.error(`check-scores: ${context.teamKey}/${context.seasonKey} (${context.eventKey}) ${step} failed: ${error?.message || error}`);
 }
 
 export const config = { schedule: '*/5 * * * *' };

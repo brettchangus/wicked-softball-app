@@ -60,7 +60,7 @@ export async function buildProviderStructure(eventRef, team = {}, { providerTeam
     : null;
   const profiles = teamProfileReader(previousStructure, canonicalTeamId, { reuse:reuseTeamProfiles });
   const structure = ref.provider === 'ast'
-    ? await buildAstStructure(ref, { canonicalTeamId })
+    ? await buildAstStructure(ref, { canonicalTeamId, geocodeFn:reuseVenueCoords(previousStructure) })
     : ref.provider === 'tourneymachine'
     ? await buildTourneyMachineStructure(ref, { canonicalTeamId })
     : await buildNorcalStructure(ref.eventId, {
@@ -87,13 +87,18 @@ export async function buildProviderStructure(eventRef, team = {}, { providerTeam
 // Tourney Machine tournament/division URL/ref).
 export { detectNorcalEvent, detectTourneyMachineEvent, detectAstEvent };
 
-// A rebuild of the same NorCal facility reuses the stored coordinates instead of geocoding again,
-// so the hourly schedule refresh never turns into an hourly Nominatim lookup.
-function reuseVenueCoords(previousStructure) {
+// A rebuild of the same place reuses the stored coordinates instead of geocoding again, so neither
+// the schedule refresh nor the pending-schedule check turns into a regular Nominatim lookup. A
+// place is the same facility by name, else the same street address (AST's approximate park), else
+// the same city with no facility named (NorCal before its schedule is published).
+export function reuseVenueCoords(previousStructure, geocodeFn = geocode) {
   const venue = previousStructure?.meta?.venue;
-  return facility => venue?.name && venue.name === facility?.name && venue.lat != null && venue.lon != null
+  const same = facility => facility?.name ? venue.name === facility.name
+    : facility?.address ? venue.address === facility.address
+    : Boolean(facility?.city && !venue.name && venue.city === facility.city);
+  return facility => venue && venue.lat != null && venue.lon != null && same(facility)
     ? { lat:venue.lat, lon:venue.lon }
-    : geocode(facility);
+    : geocodeFn(facility);
 }
 
 // Team profiles (season record, class, city: NorCal's Team/{id}, one request per team) for a
@@ -142,11 +147,24 @@ function storedTeamProfiles(previousStructure, myId) {
 export const isTournamentDay = (meta, todayPT) => Boolean(meta?.dates?.includes(todayPT) || todayPT === meta?.bracketDate);
 
 const HOUR_MS = 3600000;
+export const PENDING_CHECK_SOON_MS = 15 * 60000;
+
+// How often the cron looks for an unpublished schedule (a rebuild of a `schedulePending` structure),
+// and how long a failed look waits before the next one: every 15 minutes from 7 days before the
+// first day through the last day, so a schedule posted that week shows soon after it goes up;
+// hourly otherwise, and when the dates aren't known yet.
+export function pendingScheduleCheckInterval(meta, todayPT) {
+  if (!meta?.dates?.length) return HOUR_MS;
+  const lastDay = [meta.dates.at(-1), meta.bracketDate].filter(Boolean).sort().at(-1);
+  const daysUntil = (Date.parse(meta.dates[0]) - Date.parse(todayPT)) / 86400000;
+  return daysUntil <= 7 && todayPT <= lastDay ? PENDING_CHECK_SOON_MS : HOUR_MS;
+}
 
 // NorCal's schedule (times, fields, matchups, added games) is only read at setup, so the cron
 // re-reads it on the same timing as Tourney Machine and AST: hourly in the week before the first
 // day, then on every check (every 5 minutes) on the tournament's days. Tourney Machine refreshes
-// inside runScoreCheck instead; pending schedules have their own hourly rediscovery.
+// inside runScoreCheck instead; pending schedules have their own rediscovery
+// (pendingScheduleCheckInterval).
 export function norcalScheduleRefreshDue(structure, todayPT, now = Date.now()) {
   const meta = structure?.meta || {};
   if (meta.provider !== 'norcal' || meta.schedulePending || !meta.dates?.length) return false;

@@ -287,7 +287,9 @@ export async function buildAstStructure(ref, { canonicalTeamId = MY_ID, readHtml
     // carry them so the dashboard can show them while the schedule is pending.
     const wicked = await Promise.resolve(fetchTeamStatsFn(canonicalTeamId)).catch(() => null);
     return { meta:{ ...metadata, provider:'ast', schedulePending:true, division:`${ref.agePrefix}U`, wicked,
-      venue:{ name:'', city:page.location || ref.region, lat:coords?.lat ?? null, lon:coords?.lon ?? null }, myPool:null }, poolOrder:[], pools:{}, brackets:[] };
+      // `address` is the park the coordinates came from, so the next pending check can reuse them.
+      venue:{ name:'', city:page.location || ref.region, ...(park?.address ? { address:park.address } : {}),
+        lat:coords?.lat ?? null, lon:coords?.lon ?? null }, myPool:null }, poolOrder:[], pools:{}, brackets:[] };
   }
   const tournamentId = new URL(page.scheduleUrl).searchParams.get('IDTournament');
   if (!tournamentId || !/^[a-zA-Z0-9-]+$/.test(tournamentId)) throw new Error('Invalid Tourney Machine tournament id');
