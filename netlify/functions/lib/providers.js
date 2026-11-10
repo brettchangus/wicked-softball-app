@@ -1,8 +1,11 @@
 import { MY_ID, AGE_PREFIX, SETUP_VERSION, DEFAULT_TEAM_KEY, TOURNEY_MACHINE_TOURNAMENT_ID, TOURNEY_MACHINE_DIVISION_ID, TOURNEY_MACHINE_TEAM_ID } from './tournament.js';
-import { buildStructure as buildNorcalStructure, detectNorcalEvent, geocode } from './norcal.js';
+import { buildStructure as buildNorcalStructure, detectNorcalEvent, geocode, fetchTeamStats } from './norcal.js';
 import { buildAstStructure, parseAstRef, detectAstEvent } from './ast.js';
 import { buildTourneyMachineStructure, preserveTourneyMachineTopology, detectTourneyMachineEvent } from './tourneymachine.js';
 import { selectionHash } from './context.js';
+import { structureChanges, confirmScheduleChange } from './schedule-changes.js';
+
+export { structureChanges };
 
 // `providerTeamIdHint` lets a caller that already knows an event's provider-side team id (e.g.
 // the stored `event.providerTeamId` from season.events) supply it for a 2-part `tm:` ref that
@@ -47,7 +50,7 @@ export function parseEventRef(value, team = {}, providerTeamIdHint = null, selec
 // providerTeamIdHint fallback; AST honors region/teamName (overriding the team's own astRegion/
 // astTeamName defaults). An event with no discovery block passes `undefined`, which behaves
 // exactly as before (age-prefix division matching, team-level AST region/name defaults).
-export async function buildProviderStructure(eventRef, team = {}, { providerTeamId: providerTeamIdHint = null, previousStructure = null, selection = null } = {}) {
+export async function buildProviderStructure(eventRef, team = {}, { providerTeamId: providerTeamIdHint = null, previousStructure = null, selection = null, reuseTeamProfiles = false } = {}) {
   const isDefaultTeam = !team.key || team.key === DEFAULT_TEAM_KEY;
   const canonicalTeamId = team.norcalTeamId || (isDefaultTeam ? MY_ID : null);
   if (!canonicalTeamId) throw new Error(`team "${team.key}" has no norcalTeamId configured`);
@@ -62,6 +65,7 @@ export async function buildProviderStructure(eventRef, team = {}, { providerTeam
     : await buildNorcalStructure(ref.eventId, {
         myId:canonicalTeamId, agePrefix:team.agePrefix || AGE_PREFIX, divisionIds,
         geocodeFn:reuseVenueCoords(previousStructure),
+        ...(reuseTeamProfiles ? { fetchTeamStatsFn:storedTeamProfiles(previousStructure, canonicalTeamId) } : {}),
       });
   if (ref.provider !== 'ast') structure.meta.provider = ref.provider;
   structure.meta.providerTeamId = structure.meta.providerTeamId || ref.providerTeamId;
@@ -88,46 +92,63 @@ function reuseVenueCoords(previousStructure) {
     : geocode(facility);
 }
 
-// Diff two structures' schedules by stable game key: added/removed games, and games whose time,
-// field, or matchup changed. Removed + added together means the provider renumbered games.
-export function structureChanges(oldStructure, nextStructure) {
-  const collect = s => [
-    ...Object.entries(s?.pools || {}).flatMap(([pool, p]) => (p.games || []).map(g => [g.key || `pool:${pool}:${g.gameNo}`, g])),
-    ...(s?.brackets || []).flatMap(b => (b.frame || []).map(g => [g.key || `bracket:${b.level}:${g.gameNo}`, g])),
-  ];
-  const oldGames = new Map(collect(oldStructure));
-  const nextGames = new Map(collect(nextStructure));
-  const added = [...nextGames.keys()].filter(k => !oldGames.has(k));
-  const removed = [...oldGames.keys()].filter(k => !nextGames.has(k));
-  const changed = [...nextGames].filter(([k,g]) => oldGames.has(k) && ['time','fac','field','topId','botId','topName','botName','hid','aid','hn','an'].some(x => JSON.stringify(oldGames.get(k)[x]) !== JSON.stringify(g[x]))).map(([k]) => k);
-  return { added, removed, changed, renumbered:Boolean(added.length && removed.length) };
+// The NorCal refresh runs on every check during a tournament, and a full build fetches every
+// team's profile (season record, class, city: buildStructure). None of that changes during play
+// in a way the dashboard shows (live standings carry each team's record by then, and our own
+// record and rank are refreshed after each of our games), so those reads reuse what the stored
+// structure has, our own `meta.wicked` included. Only a team new to the schedule is fetched.
+function storedTeamProfiles(previousStructure, myId) {
+  const stored = new Map();
+  for (const t of [...Object.values(previousStructure?.pools || {}).flatMap(p => p.teams || []),
+    ...(previousStructure?.brackets || []).flatMap(b => b.teams || [])]) {
+    if (t?.id && !stored.has(t.id)) stored.set(t.id, t);
+  }
+  const wicked = previousStructure?.meta?.wicked || {};
+  return async id => {
+    const t = stored.get(id);
+    if (!t) return fetchTeamStats(id);
+    return { season:t.sr, level:t.level || null, registeredLevel:t.registeredLevel || null, classLabel:t.norcalClass || null,
+      location:t.city || t.state ? { city:t.city || '', state:t.state || '' } : null,
+      ...(id === myId ? { season:wicked.season ?? t.sr, rank:wicked.rank ?? null, rankOf:wicked.rankOf ?? null,
+        games:wicked.games || [], tournaments:wicked.tournaments || [] } : {}) };
+  };
 }
+
+// Pacific dates the tournament is played on, bracket day included.
+export const isTournamentDay = (meta, todayPT) => Boolean(meta?.dates?.includes(todayPT) || todayPT === meta?.bracketDate);
 
 const HOUR_MS = 3600000;
 
 // NorCal's schedule (times, fields, matchups, added games) is only read at setup, so the cron
-// re-reads it hourly from a week before the first day through the last day. Tourney Machine
-// refreshes inside runScoreCheck instead; pending schedules have their own hourly rediscovery.
+// re-reads it on the same timing as Tourney Machine and AST: hourly in the week before the first
+// day, then on every check (every 5 minutes) on the tournament's days. Tourney Machine refreshes
+// inside runScoreCheck instead; pending schedules have their own hourly rediscovery.
 export function norcalScheduleRefreshDue(structure, todayPT, now = Date.now()) {
   const meta = structure?.meta || {};
   if (meta.provider !== 'norcal' || meta.schedulePending || !meta.dates?.length) return false;
   const lastDay = [meta.dates.at(-1), meta.bracketDate].filter(Boolean).sort().at(-1);
   const daysUntil = (Date.parse(meta.dates[0]) - Date.parse(todayPT)) / 86400000;
   if (daysUntil > 7 || todayPT > lastDay) return false;
+  if (isTournamentDay(meta, todayPT)) return true;
+  // A removal seen once is read again on the next check rather than an hour later.
+  if (meta.pendingScheduleChange) return true;
   return now - Date.parse(meta.scheduleCheckedAt || meta.generatedAt || 0) >= HOUR_MS;
 }
 
-// Applies a refreshed NorCal structure. Removed/renumbered games can orphan saved results and
-// overrides, so those are left for an admin to review via Re-run setup (which confirms them) —
-// the stored structure is kept and only its check time advances. The admin's tournament name is
-// always kept.
+// Applies a refreshed NorCal structure, keeping the admin's tournament name. A read in which any
+// pool or bracket failed to load (`meta.unreadParts`: buildStructure skips them) is a failed
+// refresh, since those games would otherwise look removed, even on two reads in a row. A removal
+// from a complete read waits for a second read that shows the same removal (lib/schedule-changes.js).
+// While one waits, the stored schedule is kept and the refresh is due again on the next check.
 export function applyNorcalScheduleRefresh(previous, next, checkedAt) {
-  const changes = structureChanges(previous, next);
-  if (changes.removed.length) {
-    return { applied:false, changes, structure:{ ...previous, meta:{ ...previous.meta, scheduleCheckedAt:checkedAt } } };
-  }
-  return { applied:true, changes,
-    structure:{ ...next, meta:{ ...next.meta, name:previous.meta?.name || next.meta?.name, scheduleCheckedAt:checkedAt } } };
+  if (next.meta?.unreadParts?.length) throw new Error(`NorCal read incomplete: ${next.meta.unreadParts.join(', ')}`);
+  const changes = { ...structureChanges(previous, next), replaced:[] };
+  const { apply, pending, unconfirmed } = confirmScheduleChange(previous.meta?.pendingScheduleChange, changes, checkedAt);
+  const meta = apply
+    ? { ...next.meta, name:previous.meta?.name || next.meta?.name, scheduleCheckedAt:checkedAt }
+    : { ...previous.meta, scheduleCheckedAt:checkedAt, pendingScheduleChange:pending };
+  if (apply) delete meta.pendingScheduleChange;
+  return { applied:apply, changes, unconfirmed, structure:{ ...(apply ? next : previous), meta } };
 }
 
 export function structureIsCurrent(structure, eventRef, team = {}, selection = null) {

@@ -1,4 +1,5 @@
 import { SETUP_VERSION, MY_ID } from './tournament.js';
+import { structureChanges, confirmScheduleChange } from './schedule-changes.js';
 import { fetchTeamStats, fetchTeamProfile, geocode } from './norcal.js';
 import { divisionAges, divisionLevel, parseAge, findTeamByName } from './divisions.js';
 
@@ -392,34 +393,23 @@ function feed(name) {
 }
 
 // Refresh schedule data while retaining published feed edges that disappear when TM replaces
-// placeholders with team names. Never transfer saved results to a reused game number.
-export function reconcileTourneyMachineStructure(previous, next) {
-  const keys = value => new Set([
-    ...Object.values(value.pools || {}).flatMap(p => p.games || []),
-    ...(value.brackets || []).flatMap(b => b.frame || []),
-  ].map(g => g.key));
-  const nextKeys = keys(next);
-  if ([...keys(previous)].some(key => !nextKeys.has(key)))
-    throw new Error('Tourney Machine removed games; re-run setup to review removals');
-  const oldGames = new Map(Object.values(previous.pools || {}).flatMap(p => p.games || []).map(g => [g.key, g]));
-  for (const g of Object.values(next.pools || {}).flatMap(p => p.games || [])) {
-    const old = oldGames.get(g.key);
-    if (old && ((old.sourceGameId && g.sourceGameId && old.sourceGameId !== g.sourceGameId)
-      || old.hid !== g.hid || old.aid !== g.aid)) throw new Error('Tourney Machine changed game identity; re-run setup to review');
-  }
-  const oldFrame = new Map((previous.brackets || []).flatMap(b => b.frame || []).map(g => [g.key,g]));
-  for (const g of (next.brackets || []).flatMap(b => b.frame || [])) {
-    const old = oldFrame.get(g.key);
-    if (old?.sourceGameId && g.sourceGameId && old.sourceGameId !== g.sourceGameId)
-      throw new Error('Tourney Machine changed bracket game identity; re-run setup to review');
-  }
+// placeholders with team names. Every change applies, but removed games and reused game numbers
+// only once two pages in a row show the same change (lib/schedule-changes.js): a page cut short
+// looks like removed games. Until then the stored schedule is kept with
+// `meta.pendingScheduleChange` set, and the score check keeps the stored results of games that
+// change is about. Returns the structure to store plus what changed, for the schedule change log.
+export function reconcileTourneyMachineStructure(previous, next, at = new Date(Date.now()).toISOString()) {
+  const changes = { ...structureChanges(previous, next), replaced:changedTourneyMachineIdentities(previous, next) };
+  const { apply, pending, unconfirmed } = confirmScheduleChange(previous.meta?.pendingScheduleChange, changes, at);
+  if (!apply) return { applied:false, changes, unconfirmed, structure:{ ...previous, meta:{ ...previous.meta, pendingScheduleChange:pending } } };
   preserveTourneyMachineTopology(previous, next);
   next.meta = { ...previous.meta, ...next.meta, name:previous.meta.name || next.meta.name,
     // Keep the stored venue while it's the same complex — unless it has no coordinates and the
     // fresh pull does (a structure built before complex parsing, or TM added the marker later).
     venue:previous.meta.venue?.name === next.meta.venue?.name
       && (previous.meta.venue?.lat != null || next.meta.venue?.lat == null) ? previous.meta.venue : next.meta.venue, generatedAt:previous.meta.generatedAt };
-  return next;
+  delete next.meta.pendingScheduleChange;
+  return { applied:true, changes, unconfirmed, structure:next };
 }
 
 export function changedTourneyMachineIdentities(previous, next) {

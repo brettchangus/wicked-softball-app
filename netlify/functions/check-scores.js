@@ -3,13 +3,13 @@
 // - Window-gated: only does live work during the event date window (Pacific). The actual
 //   score-pull (per-pool/bracket skipping, push on the completed transition) lives in
 //   lib/scores.js so the admin "pull scores now" button can trigger it on demand too.
-// - Pending schedules are rediscovered hourly, including weekdays. Published Tourney Machine
-//   schedules refresh hourly in the week before play and every five minutes during the event;
-//   published NorCal schedules refresh hourly from a week before play through the last day.
+// - Pending schedules are rediscovered hourly, including weekdays. Published Tourney Machine and
+//   NorCal schedules refresh hourly in the week before play and every five minutes during the event.
 // - GameChanger season records (tokenless public profiles) refresh every 3 hours, and every
 //   30 minutes from the tournament's first day through its last.
-import { buildProviderStructure, structureIsCurrent, norcalScheduleRefreshDue, applyNorcalScheduleRefresh } from './lib/providers.js';
-import { listSeasonContexts, readStructure, writeStructure, readSetupAttempt, writeSetupAttempt, clearSetupAttempt, readGameChangerRecords } from './lib/snapshot.js';
+import { buildProviderStructure, structureIsCurrent, norcalScheduleRefreshDue, applyNorcalScheduleRefresh, isTournamentDay } from './lib/providers.js';
+import { listSeasonContexts, readStructure, writeStructure, readOverrides, recordScheduleChanges, readSetupAttempt, writeSetupAttempt, clearSetupAttempt, readGameChangerRecords } from './lib/snapshot.js';
+import { hasScheduleChanges, scheduleLogEntry, unconfirmedLogEntry } from './lib/schedule-changes.js';
 import { SETUP_VERSION } from './lib/tournament.js';
 import { effectiveSelection } from './lib/context.js';
 import { runScoreCheck } from './lib/scores.js';
@@ -56,25 +56,45 @@ export default async function handler() {
       outcomes.push(`${context.teamKey}/${context.seasonKey}: schedule pending`);
       continue;
     }
+    // After an applied removal, the score check re-reads every pool and bracket once (as the admin
+    // "pull scores" does): one already finished is otherwise never read again, so its stored
+    // standings and bracket games would still include the removed games.
+    let repollAll = false;
     if (norcalScheduleRefreshDue(structure, todayPT, Date.now())) {
       const checkedAt = new Date(Date.now()).toISOString();
       try {
-        const next = await buildProviderStructure(eventId, team, { providerTeamId: event?.providerTeamId, previousStructure:structure, selection });
-        const refresh = applyNorcalScheduleRefresh(structure, next, checkedAt);
+        // On tournament days this runs every check, so it reuses the stored team profiles.
+        const next = await buildProviderStructure(eventId, team, { providerTeamId: event?.providerTeamId, previousStructure:structure, selection,
+          reuseTeamProfiles:isTournamentDay(structure.meta, todayPT) });
+        const previous = structure;
+        const refresh = applyNorcalScheduleRefresh(previous, next, checkedAt);
         structure = refresh.structure;
         const { added, changed, removed } = refresh.changes;
+        const source = 'refresh', provider = 'norcal';
+        const entries = [refresh.unconfirmed && unconfirmedLogEntry({ at:checkedAt, source, provider, pending:refresh.unconfirmed })];
+        if (refresh.applied && hasScheduleChanges(refresh.changes)) {
+          const overrides = removed.length ? await readOverrides(eventId, scope) : {};
+          entries.push(scheduleLogEntry({ at:checkedAt, source, provider, previous, next:structure, changes:refresh.changes, overrides }));
+        }
+        await recordScheduleChanges(scope, entries);
+        repollAll = refresh.applied && removed.length > 0;
         outcomes.push(`${context.teamKey}/${context.seasonKey}: ${refresh.applied
-          ? `schedule refreshed (${added.length} added, ${changed.length} changed)`
-          : `schedule has ${removed.length} removed game(s) — Re-run setup to review`}`);
+          ? `schedule refreshed (${added.length} added, ${changed.length} changed, ${removed.length} removed)`
+          : `schedule removal seen once (${removed.length} game(s)); applies if the next check shows it too`}`);
       } catch (error) {
-        // Advance the check time anyway, so a provider outage retries hourly rather than every tick.
-        structure = { ...structure, meta:{ ...structure.meta, scheduleCheckedAt:checkedAt } };
+        // Includes a read where a pool or bracket failed to load (applyNorcalScheduleRefresh).
+        // Advance the check time anyway, so before the tournament an outage retries hourly rather
+        // than every tick (a pending removal would otherwise make the refresh due on every check).
+        // On tournament days the refresh is due on every check, failed or not: a schedule change
+        // should show within minutes once NorCal recovers.
+        const { pendingScheduleChange, ...meta } = structure.meta;
+        structure = { ...structure, meta:{ ...meta, scheduleCheckedAt:checkedAt } };
         outcomes.push(`${context.teamKey}/${context.seasonKey}: schedule refresh failed`);
       }
       await writeStructure(eventId, structure, scope);
     }
     const dates = structure.meta?.dates || [];
-    const inEvent = dates.includes(todayPT) || todayPT === structure.meta?.bracketDate;
+    const inEvent = isTournamentDay(structure.meta, todayPT);
     const daysUntil = (Date.parse(dates[0]) - Date.parse(todayPT)) / 86400000;
     const preEventRefresh = structure.meta?.provider === 'tourneymachine' && daysUntil > 0 && daysUntil <= 7
       && Date.now() - Date.parse(structure.meta.scheduleCheckedAt || 0) >= 3600000;
@@ -83,7 +103,7 @@ export default async function handler() {
       continue;
     }
     try {
-      await runScoreCheck(eventId, structure, { context });
+      await runScoreCheck(eventId, structure, { context, force:repollAll });
       outcomes.push(`${context.teamKey}/${context.seasonKey}: checked`);
     } catch (error) {
       outcomes.push(`${context.teamKey}/${context.seasonKey}: score check failed`);

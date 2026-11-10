@@ -25,6 +25,12 @@ export function installMemoryBlobStore() {
     { siteID:'memory', token:'memory', uncachedEdgeURL:'https://uncached.memory.test' })).toString('base64');
   const stores = new Map(); // store name -> Map(key -> string)
   Object.defineProperty(stores, 'operations', { value:[], enumerable:false });
+  // Tests can set `stores.failWrites = key => boolean` to make matching writes throw.
+  Object.defineProperty(stores, 'failWrites', { value:null, writable:true, enumerable:false });
+  // `stores.afterRead = (store, key) => {}` runs right after a read, e.g. to simulate a write that
+  // lands between another writer's read and its write.
+  Object.defineProperty(stores, 'afterRead', { value:null, writable:true, enumerable:false });
+  const failWrite = key => { if (stores.failWrites?.(key)) throw new Error(`fixture Blob write failure: ${key}`); };
   const storeFor = name => {
     const key = typeof name === 'string' ? name : name?.name;
     if (!stores.has(key)) stores.set(key, new Map());
@@ -39,11 +45,12 @@ export function installMemoryBlobStore() {
           async get(key, opts) {
             stores.operations.push({ store:storeName, operation:'get', key });
             const v = data.get(key);
+            stores.afterRead?.(storeName, key);
             if (v === undefined) return null;
             return opts?.type === 'json' ? JSON.parse(v) : v;
           },
-          async set(key, value) { stores.operations.push({ store:storeName, operation:'set', key }); data.set(key, String(value)); },
-          async setJSON(key, value) { stores.operations.push({ store:storeName, operation:'set', key }); data.set(key, JSON.stringify(value)); },
+          async set(key, value) { stores.operations.push({ store:storeName, operation:'set', key }); failWrite(key); data.set(key, String(value)); },
+          async setJSON(key, value) { stores.operations.push({ store:storeName, operation:'set', key }); failWrite(key); data.set(key, JSON.stringify(value)); },
           async delete(key) { stores.operations.push({ store:storeName, operation:'delete', key }); data.delete(key); },
           async list(options = {}) {
             stores.operations.push({ store:storeName, operation:'list', prefix:options.prefix || '' });

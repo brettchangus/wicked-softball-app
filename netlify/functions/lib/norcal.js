@@ -492,17 +492,21 @@ export async function buildStructure(eventId, { myId, agePrefix = '10', division
   // (across all rounds) in parallel to stay well under the function timeout. Fall back
   // to a sequential "until empty" probe if a round doesn't list its pool count.
   const reqs = [];
+  // Pools and bracket frames whose request failed. Setup carries on without them, but a schedule
+  // refresh must not read their absence as removed games (providers.js applyNorcalScheduleRefresh).
+  const unreadParts = [];
   for (const pr of poolRounds) {
     const r = pr.round;
     const count = Array.isArray(r.pools) && r.pools.length ? r.pools.length : 0;
     if (count) for (let n = 1; n <= count; n++) reqs.push({ pr, n });
     else for (let n = 1; n < 20; n++) { // unknown count → probe sequentially
-      let pd; try { pd = await fetchJson(`${API}/poolDisplay/false/${r._key}/${n}/0`); } catch { break; }
+      let pd; try { pd = await fetchJson(`${API}/poolDisplay/false/${r._key}/${n}/0`); } catch { unreadParts.push(`pool ${r._key}/${n}`); break; }
       if (!(pd.pools || [])[0]) break;
       reqs.push({ pr, n, pd });
     }
   }
-  const fetched = await Promise.all(reqs.map(x => x.pd ? x.pd : fetchJson(`${API}/poolDisplay/false/${x.pr.round._key}/${x.n}/0`).catch(() => null)));
+  const fetched = await Promise.all(reqs.map(x => x.pd ? x.pd : fetchJson(`${API}/poolDisplay/false/${x.pr.round._key}/${x.n}/0`)
+    .catch(() => { unreadParts.push(`pool ${x.pr.round._key}/${x.n}`); return null; })));
   const rawPools = [];
   reqs.forEach((x, i) => {
     const p = (fetched[i]?.pools || [])[0];
@@ -584,7 +588,7 @@ export async function buildStructure(eventId, { myId, agePrefix = '10', division
       if (Number.isFinite(d.teamCnt) && d.teamCnt > 0) b.size = d.teamCnt;
       const f = extractBracketFrame(d);
       if (f) { b.frame = f; const ts = seedTeamsFromFrame(f, b.size); if (ts) b.teams = ts; }
-    } catch {}
+    } catch { unreadParts.push(`bracket ${b.id}`); }
   }));
 
   const myPool = poolOrder.find(k => pools[k].teams.some(t => t.id === myId)) || poolOrder[0] || null;
@@ -653,6 +657,7 @@ export async function buildStructure(eventId, { myId, agePrefix = '10', division
       venue: { name: fac.name || '', city: fac.city || '', abr: fac.abr || '', address: fac.address || '', ...(facCoords || {}) },
       myPool,
       wicked,
+      ...(unreadParts.length ? { unreadParts: unreadParts.sort() } : {}),
       generatedAt: new Date().toISOString(),
     },
     poolOrder,

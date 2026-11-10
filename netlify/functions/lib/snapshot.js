@@ -4,6 +4,7 @@
 import { getStore } from '@netlify/blobs';
 import { PUBLIC_EVENT_ID } from './tournament.js';
 import { buildDefaultModel, canonicalSeasonStatus, normalizeKey } from './context.js';
+import { appendScheduleLog } from './schedule-changes.js';
 
 // Netlify Blobs reads are eventually consistent by default: a read right after a write can return
 // the previous value for a while. The admin function opts into strong consistency (see
@@ -67,6 +68,21 @@ export async function writeOverrides(eventId, o, scope = null) {
   if (scope) return store().setJSON(scopedKey(scope, 'overrides'), o);
   return store().setJSON(`overrides:${eventId}`, o);
 }
+// Removes overrides moved into the schedule change log (lib/schedule-changes.js). The overrides
+// are read again right before the write, with strong consistency when the runtime offers it (the
+// cron otherwise reads eventually consistent data, which can miss an admin save from the last
+// minute), and only a moved override still holding the logged value is removed. An override saved
+// in the meantime, on that game or any other, is kept.
+export async function removeMovedOverrides(eventId, scope, moved) {
+  if (!scope || !moved?.length) return;
+  const blobs = strongReadsAvailable() ? getStore({ name:'tournament', consistency:'strong' }) : store();
+  const key = scopedKey(scope, 'overrides');
+  const overrides = (await blobs.get(key, { type:'json' }).catch(() => null)) || {};
+  const gone = moved.filter(m => overrides[m.key] && JSON.stringify(overrides[m.key]) === JSON.stringify(m.override));
+  if (!gone.length) return;
+  for (const m of gone) delete overrides[m.key];
+  await blobs.setJSON(key, overrides);
+}
 // Shared directory entries use separate Blobs so edits to unrelated teams do not overwrite each other.
 export async function readDirectoryEntries({ includeDeleted = false } = {}) {
   const { blobs } = await store().list({ prefix:'v2:directory:team:' });
@@ -87,6 +103,18 @@ export async function readDirectorySeed() {
 }
 export async function writeDirectorySeed(details = {}) {
   return store().setJSON('v2:directory:seed-v1', { ...details, completedAt:new Date().toISOString() });
+}
+
+// Newest-first list of schedule changes the provider re-reads found (lib/schedule-changes.js).
+export async function readScheduleLog(scope) {
+  const log = await store().get(scopedKey(scope, 'scheduleLog'), { type:'json' }).catch(() => null);
+  return Array.isArray(log) ? log : [];
+}
+// `entries` are oldest first; empty slots are skipped and nothing is written when none remain.
+export async function recordScheduleChanges(scope, entries) {
+  const rows = (entries || []).filter(Boolean);
+  if (!scope || !rows.length) return;
+  await store().setJSON(scopedKey(scope, 'scheduleLog'), appendScheduleLog(await readScheduleLog(scope), ...rows));
 }
 
 export async function readGameChangerRecords(scope) {
@@ -176,6 +204,8 @@ export async function clearScopedEventLiveLayers(scope) {
     store().delete(scopedKey(scope, 'setupAttempt')),
     store().delete(scopedKey(scope, 'results')),
     store().delete(scopedKey(scope, 'overrides')),
+    // Its entries (and any overrides moved into it) belong to the replaced provider schedule.
+    store().delete(scopedKey(scope, 'scheduleLog')),
   ]);
 }
 export async function deleteArchiveRecord(team, season, version) {

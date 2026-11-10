@@ -12,7 +12,9 @@ import {
   ensureScopedModel, resolveContext, readScopedArchive, writeScopedArchive, bumpRev, mergeSnapshot,
   deleteTeamRecord, deleteSeasonRecord, deleteSeasonRev, deleteScopedEvent, clearScopedEventLiveLayers, deleteArchiveRecord,
   useStrongBlobConsistency, readGameChangerRecords, readDirectoryEntries, readDirectoryEntry, writeDirectoryEntry,
+  readScheduleLog, recordScheduleChanges, removeMovedOverrides,
 } from './lib/snapshot.js';
+import { hasScheduleChanges, moveReplacedOverrides, scheduleLogEntry } from './lib/schedule-changes.js';
 import {
   canonicalSeasonData, effectiveSelection, eventsFromSeasonData, keyFromName, normalizeKey, publicCatalog,
   formatCalendarDates, seasonIsComplete, validCalendarDate,
@@ -129,9 +131,9 @@ export default async function handler(req) {
             subscriberCount: blobs.length, meta:null,
           });
         }
-        const [structure, overrides, gameChangerProfiles] = event ? await Promise.all([
-          readStructure(eventId, scope), readOverrides(eventId, scope), readGameChangerRecords(scope),
-        ]) : [null, {}, {}];
+        const [structure, overrides, gameChangerProfiles, scheduleLog] = event ? await Promise.all([
+          readStructure(eventId, scope), readOverrides(eventId, scope), readGameChangerRecords(scope), readScheduleLog(scope),
+        ]) : [null, {}, {}, []];
         const directory = await loadDirectoryMatches(context, structure);
         const gameChangerLinks = directory.links;
         const scouting = event ? await scoutingState(context) : { eligibility:{bracketsSet:false,opponents:[]},reports:[] };
@@ -176,7 +178,11 @@ export default async function handler(req) {
           },
           subscriberCount: blobs.length, eventVenues,
           miniGameRoster: effectiveRoster({ teamKey:context.teamKey, seasonKey:context.seasonKey, season }),
-          meta: structure?.meta ? { name: structure.meta.name, dates: structure.meta.dates, bracketDate: structure.meta.bracketDate } : null,
+          meta: structure?.meta ? { name: structure.meta.name, dates: structure.meta.dates, bracketDate: structure.meta.bracketDate,
+            // A removal seen once, waiting for the next read to confirm it (lib/schedule-changes.js).
+            pendingScheduleChange: structure.meta.pendingScheduleChange || null } : null,
+          // The schedule changes the provider re-reads applied, newest first (lib/schedule-changes.js).
+          scheduleLog,
         });
       }
 
@@ -874,16 +880,26 @@ export default async function handler(req) {
         changes.orphanOverrides = changes.removed.filter(k => currentOverrides[k]);
         if ((changes.removed.length || changes.renumbered || changes.replaced.length) && !body.confirmRemovals)
           return json({ ok:true, requiresConfirmation:true, changes });
+        // Overrides on reused numbers are moved into the schedule change log, not deleted.
+        const { overrides:keptOverrides, moved } = moveReplacedOverrides(currentOverrides, changes.replaced, old);
         if (changes.replaced.length) {
           const results = await readResults(eventId, scope);
-          for (const key of changes.replaced) { delete results.games[key]; delete currentOverrides[key]; }
+          for (const key of changes.replaced) delete results.games[key];
           for (const level of Object.keys(results.bracketGames))
             results.bracketGames[level] = results.bracketGames[level].filter(g => !changes.replaced.includes(g.key));
           results.standings = {}; results.poolsDone = {}; results.bracketsDone = {};
           await writeResults(eventId, results, scope);
-          await writeOverrides(eventId, currentOverrides, scope);
         }
+        if (old && hasScheduleChanges(changes)) await recordScheduleChanges(scope, [scheduleLogEntry({
+          at:new Date().toISOString(), source:'setup', previous:old, next:s, changes, overrides:keptOverrides, movedOverrides:moved })]);
+        // After the log entry, which is the moved overrides' only copy.
+        await removeMovedOverrides(eventId, scope, moved);
         await writeStructure(eventId, s, scope);
+        // A pool or bracket already finished is never read again by the score check, so after
+        // removed games its stored standings and bracket games would keep them: re-read them all
+        // once, as Pull scores does. The new schedule is saved either way.
+        if (changes.removed.length && s.meta?.provider === 'norcal')
+          await runScoreCheck(eventId, s, { force:true, context }).catch(() => null);
         await bumpRev(scope);
         return json({ ok: true, eventId, name: s.meta.name, pools: s.poolOrder.length, changes });
       }

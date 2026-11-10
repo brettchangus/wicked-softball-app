@@ -1367,6 +1367,14 @@ let SEASON_OVER = false;
 // The dashboard renders normally; renderPendingSchedule() fills the parts that need a schedule.
 let SCHEDULE_PENDING = false;
 let RENDERED_PENDING = null;   // pending state the UI was last built for (a change rebuilds via reload)
+let RENDERED_LAYOUT = null;    // layoutSignature() the tabs/panels were built for (a change rebuilds via reload)
+// What initTournamentUI builds once: the day tabs, pool tabs and bracket panels. A schedule change
+// the server applies on its own (an added day, a withdrawal, newly posted brackets) changes this,
+// and the page reloads to rebuild them; scores and games within those panels refresh in place.
+function layoutSignature() {
+  return JSON.stringify([TOURNEY_DAYS.map(d => d.date), BRACKET_DAY_KEY, BRACKET_ONLY, MY_POOL, SISTER_POOL,
+    POOL_KEYS.map(pk => [pk, POOLS[pk]?.label]), BRACKETS.map(b => [b.level, b.label])]);
+}
 // Homerun Derby roster for this team + season ({name, number, tone, hair, batsL, fieldsL}), from
 // snap.miniGame. Empty hides the game.
 let MINI_GAME_ROSTER = [];
@@ -5061,7 +5069,8 @@ async function fetchLiveOnce() {
       const apex = document.querySelector('.apex-row'); if (apex) apex.style.display = '';
     }
     applySnapshot(snap);
-    if (!_uiInit) { initTournamentUI(); buildSeason(); _uiInit = true; }
+    if (RENDERED_LAYOUT !== null && !SEASON_OVER && layoutSignature() !== RENDERED_LAYOUT) { location.reload(); return; }
+    if (!_uiInit) { initTournamentUI(); buildSeason(); _uiInit = true; RENDERED_LAYOUT = layoutSignature(); }
     else buildSeason();  // Pacific calendar labels can change at midnight without a rev bump.
     if (!SEASON_OVER) {
       fireSnapshotAlerts(snap);               // silent on first pass (alertsArmed still false)

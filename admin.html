@@ -134,6 +134,11 @@
   .result-trophy { font-size:24px; line-height:36px; min-width:36px; text-align:center; color:var(--mut); }
   .result-trophy.place-1 { color:#f5b800; } .result-trophy.place-2 { color:#cbd5e1; }
   .result-trophy.place-3 { color:#b96f32; } .result-trophy.place-other { color:#94a3b8; }
+  .sched-change { border-top:1px solid var(--line); padding:8px 0; font-size:13px; }
+  .sched-change:first-child { border-top:none; }
+  .sched-change .when { color:var(--mut); font-size:12px; }
+  .sched-change ul { margin:4px 0 0; padding-left:18px; }
+  .sched-change .attention { color:var(--warn); }
 
 
 </style>
@@ -296,6 +301,13 @@
       <div class="opp-toolbar"><span class="note" id="scoutAdminSummary"></span><button id="scoutGenerate">Generate missing</button><button class="sec" id="scoutRefreshAll">Refresh upcoming</button></div>
       <p class="note" id="scoutScopeNote"></p>
       <div id="scoutAdminReports"></div><p class="note" id="scoutAdminStatus" role="status" aria-live="polite"></p>
+    </details>
+
+    <!-- SCHEDULE CHANGES (getState.scheduleLog, lib/schedule-changes.js) -->
+    <details class="card" id="scheduleChangesCard">
+      <summary>Schedule changes<span class="collapsed-context" id="scheduleChangesSummary"></span></summary>
+      <p class="note">Changes the tournament website made to this tournament's schedule. They apply on their own; removed games and reused game numbers once two checks in a row show them.</p>
+      <div id="scheduleChanges"></div>
     </details>
 
     <!-- HOMERUN DERBY (per team + season) -->
@@ -661,6 +673,7 @@ async function loadAll() {
   ]);
   if (loadSeq !== LOAD_SEQ) return;
   SNAP = snap; STATE = state;
+  renderScheduleChanges();
   CTX = { ...CTX, ...(STATE.context || {}) };
   localStorage.setItem(CTXK, JSON.stringify(CTX));
   preferFreshSeason();
@@ -718,6 +731,39 @@ function streamLinks() { return cfg().streamLinks || {}; }
 function renderEvInfo() {
   const m = STATE.meta || {};
   $('#evInfo').innerHTML = `${esc(STATE.team?.name || CTX.teamKey)} · ${esc(STATE.season?.name || CTX.seasonKey)}<br>${esc(m.name || '(no structure)')}`;
+  renderScheduleChanges();
+}
+// The schedule change log (newest first) plus a removal waiting for its second check. Overrides
+// moved off a reused game number are the one thing that needs the admin: they are shown in full.
+function renderScheduleChanges() {
+  const log = STATE?.scheduleLog || [], pending = STATE?.meta?.pendingScheduleChange;
+  const when = t => t ? new Date(t).toLocaleString('en-US', { timeZone:'America/Los_Angeles', month:'short', day:'numeric', weekday:'short', hour:'numeric', minute:'2-digit' }) : '';
+  const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const site = p => ({ norcal:'NorCal', tourneymachine:'Tourney Machine' }[p] || 'Website');
+  const how = s => ({ refresh:'schedule refresh', 'score check':'score check', setup:'Re-run setup' }[s] || s || '');
+  const shown = ({ topScore, botScore, ...rest } = {}) => [topScore != null || botScore != null ? `score ${topScore ?? '–'}–${botScore ?? '–'}` : '',
+    ...Object.entries(rest).map(([k, v]) => `${k} ${v}`)].filter(Boolean).join(', ');
+  const rows = log.slice(0, 20).map(e => {
+    const head = `<div class="when">${esc(when(e.at))} · ${esc(site(e.provider))} ${esc(how(e.source))}</div>`;
+    if (e.unconfirmed) return `<div class="sched-change">${head}Seen once (${esc(when(e.firstSeenAt))}) and gone on the next check, so not applied: `
+      + `${esc([e.removed && count(e.removed, 'removed game'), e.replaced && count(e.replaced, 'reused game number')].filter(Boolean).join(', '))}.</div>`;
+    const totals = [e.added && `${e.added} added`, e.changed && `${e.changed} changed`, e.removed?.length && `${e.removed.length} removed`,
+      e.replaced?.length && `${e.replaced.length} game number${e.replaced.length === 1 ? '' : 's'} reused`].filter(Boolean).join(' · ');
+    const items = [
+      ...(e.withdrawn?.length ? [`No games left for ${e.withdrawn.join(', ')}`] : []),
+      ...(e.removed || []).map(g => `Removed ${g}`),
+      ...(e.replaced || []).map(g => `Number reused: ${g} is now a different game`),
+      ...(e.orphanedOverrides || []).map(g => `Your override on removed ${g} is kept and shows again if the game returns`),
+    ].map(text => `<li>${esc(text)}</li>`);
+    const attention = (e.movedOverrides || []).map(m => `<li class="attention">Your override on ${esc(m.game)} (${esc(shown(m.override))}) `
+      + 'was taken off that number, since it is now a different game. Re-enter it on the right game if it still applies.</li>');
+    return `<div class="sched-change">${head}${esc(totals || 'No game changes')}${items.length + attention.length ? `<ul>${[...attention, ...items].join('')}</ul>` : ''}</div>`;
+  });
+  const waiting = pending ? `<div class="sched-change attention">Waiting for the next check to confirm: ${esc([pending.removed && count(pending.removed, 'removed game'),
+    pending.replaced && count(pending.replaced, 'reused game number')].filter(Boolean).join(', '))} (first seen ${esc(when(pending.firstSeenAt))}).</div>` : '';
+  $('#scheduleChanges').innerHTML = waiting + (rows.join('') || '<p class="note">No schedule changes recorded yet.</p>');
+  $('#scheduleChangesSummary').textContent = [log.length ? `${count(log.length, 'change')} · last ${when(log[0].at)}` : 'None recorded',
+    pending && 'one waiting to confirm'].filter(Boolean).join(' · ');
 }
 
 function renderContext() {
@@ -1924,7 +1970,7 @@ $('#opSetup').onclick = async () => {
     if (r.requiresConfirmation) {
       const c = r.changes || {};
       const ok = await confirmAction('Confirm schedule changes',
-        `The website removed ${c.removed?.length || 0} game(s) and added ${c.added?.length || 0}. This may indicate renumbering.${c.replaced?.length ? ` ${c.replaced.length} game identities changed; their old scores and manual overrides will be cleared.` : ''}${c.orphanOverrides?.length ? ` ${c.orphanOverrides.length} removed game(s) have manual overrides that will be retained but no longer displayed.` : ''} Apply the new structure?`,
+        `The website removed ${c.removed?.length || 0} game(s) and added ${c.added?.length || 0}. This may indicate renumbering.${c.replaced?.length ? ` ${c.replaced.length} game identities changed; their old scores will be cleared, and any manual overrides on them moved to the Schedule changes card.` : ''}${c.orphanOverrides?.length ? ` ${c.orphanOverrides.length} removed game(s) have manual overrides that will be retained but no longer displayed.` : ''} Apply the new structure?`,
         'Apply changes', true);
       if (!ok) return { cancelled:true };
       r = await api('runSetup', { confirmRemovals:true });

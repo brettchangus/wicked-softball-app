@@ -11,7 +11,8 @@ import { isLegacySubscription } from './push.js';
 import { assignedTeamId, fetchTeamStats } from './norcal.js';
 import { fetchTourneyMachine, normalizeTourneyMachineIds, buildTourneyMachineStructureFromParsed, reconcileTourneyMachineStructure } from './tourneymachine.js';
 import { parseEventRef } from './providers.js';
-import { readResults, writeResults, readOverrides, readConfig, writeConfig, writeSeason, writeStructure } from './snapshot.js';
+import { readResults, writeResults, readOverrides, removeMovedOverrides, recordScheduleChanges, readConfig, writeConfig, writeSeason, writeStructure } from './snapshot.js';
+import { hasScheduleChanges, moveReplacedOverrides, scheduleLogEntry, unconfirmedLogEntry } from './schedule-changes.js';
 import { loadTeamDisplay } from './team-display.js';
 
 const POOL_API    = (roundKey, n) => `https://norcal.registerplay.com/api/v1/EP/poolDisplay/false/${roundKey}/${n}/0`;
@@ -197,7 +198,27 @@ export async function runScoreCheck(eventId, structure, { force = false, context
     const fresh = await buildTourneyMachineStructureFromParsed(ref, pulled, {
       canonicalTeamId:activeTeamId, fetchTeamStatsFn:async () => structure.meta.wicked || null,
     });
-    const refreshed = reconcileTourneyMachineStructure(structure, fresh);
+    const scope = context?.scope || null, at = new Date().toISOString();
+    const refresh = reconcileTourneyMachineStructure(structure, fresh, at);
+    const refreshed = refresh.structure;
+    // While a removal or reused game number waits for the next page to confirm it, the stored
+    // schedule stays, and so do the stored results of those games: a reused number's row on the
+    // page is a different game, and a removed game has no row.
+    const waiting = refresh.applied ? null : new Set(refresh.changes.replaced);
+    const source = 'score check', provider = 'tourneymachine';
+    const logEntries = [refresh.unconfirmed && unconfirmedLogEntry({ at, source, provider, pending:refresh.unconfirmed })];
+    let keptOverrides = {}, moved = [];
+    if (refresh.applied && hasScheduleChanges(refresh.changes)) {
+      const { removed, replaced } = refresh.changes;
+      // An override on a reused number would land on the new matchup: move it into the log.
+      if (removed.length || replaced.length)
+        ({ overrides:keptOverrides, moved } = moveReplacedOverrides(await readOverrides(eventId, scope), replaced, structure));
+      logEntries.push(scheduleLogEntry({ at, source, provider, previous:structure, next:refreshed,
+        changes:refresh.changes, overrides:keptOverrides, movedOverrides:scope ? moved : [] }));
+    }
+    // The log entry is the moved overrides' only copy, so it is saved before they are removed.
+    await recordScheduleChanges(scope, logEntries);
+    await removeMovedOverrides(eventId, scope, moved);
     const structureChanged = JSON.stringify(structure) !== JSON.stringify(refreshed);
     refreshed.meta.scheduleCheckedAt = new Date().toISOString();
     await writeStructure(eventId, refreshed, context?.scope || null);
@@ -216,10 +237,19 @@ export async function runScoreCheck(eventId, structure, { force = false, context
         officialPoolRank:played ? index + 1 : null,
         officialRank:played && structure.poolOrder.length === 1 ? index + 1 : null }));
     }
-    if (JSON.stringify(results.standings) !== JSON.stringify(nextByPool)) changed = true;
-    results.standings = nextByPool;
+    // The page's standings follow its own schedule; while a change waits, keep the stored ones,
+    // which match the stored results.
+    if (refresh.applied) {
+      if (JSON.stringify(results.standings) !== JSON.stringify(nextByPool)) changed = true;
+      results.standings = nextByPool;
+    }
     for (const key of Object.keys(results.games)) if (!known.has(key)) delete results.games[key];
-    for (const g of pulled.games.filter(g => /^P/i.test(g.gameNo) && known.has(g.key))) {
+    // A reused number now belongs to a different game. Its old result must not be compared with
+    // the new one: an upcoming game replaced by a finished one would look like it just ended and
+    // send a push. With no previous result, the new game is treated as first seen.
+    const replacedNow = refresh.applied ? new Set(refresh.changes.replaced) : new Set();
+    for (const key of replacedNow) delete results.games[key];
+    for (const g of pulled.games.filter(g => /^P/i.test(g.gameNo) && known.has(g.key) && !waiting?.has(g.key))) {
       const prev = results.games[g.key];
       const next = { topScore:g.topScore, botScore:g.botScore, status:g.status };
       if (JSON.stringify(prev) !== JSON.stringify(next)) changed = true;
@@ -227,10 +257,10 @@ export async function runScoreCheck(eventId, structure, { force = false, context
       maybePush(g.key, { topId:g.topId, botId:g.botId, topName:g.topName, botName:g.botName, topScore:g.topScore, botScore:g.botScore }, prev?.status, g.status);
     }
     const level = structure.brackets?.[0]?.level || 'championship';
-    const previous = Object.fromEntries((results.bracketGames[level] || []).map(g => [g.key, g]));
+    const previous = Object.fromEntries((results.bracketGames[level] || []).filter(g => !replacedNow.has(g.key)).map(g => [g.key, g]));
     const bracketGames = (structure.brackets?.[0]?.frame || []).map(f => {
       const g = byNo[`B${f.gameNo}`];
-      if (!g) return { ...f, status:'upcoming', topScore:null, botScore:null };
+      if (!g || waiting?.has(f.key)) return previous[f.key] || { ...f, status:'upcoming', topScore:null, botScore:null };
       return { ...f, key:g.key, time:g.time, fac:g.fac, field:g.field,
         topId:g.topId, topName:g.topName, botId:g.botId, botName:g.botName,
         topScore:g.topScore, botScore:g.botScore, status:g.status };
