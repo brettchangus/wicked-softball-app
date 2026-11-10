@@ -6,6 +6,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <title>Team Tournament Hub — Admin</title>
+<script>
+  // With a secret already saved on this device the page unlocks itself, so show "Loading…" rather
+  // than the unlock form while the data loads (unlock()/lock() switch back if the secret fails).
+  try { if (localStorage.getItem('wickedAdminKey')) document.documentElement.classList.add('admin-loading'); } catch {}
+</script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" referrerpolicy="no-referrer">
 <style>
   :root { --bg:#0f172a; --card:#1e293b; --line:#334155; --txt:#e2e8f0; --mut:#94a3b8;
@@ -66,6 +71,8 @@
   .modal .msg { color:var(--txt); font-size:14px; white-space:pre-wrap; margin-bottom:18px; }
   .modal .acts { display:flex; gap:10px; justify-content:flex-end; }
   .hide { display:none !important; }
+  #loadingCard, .admin-loading #unlockCard { display:none; }
+  .admin-loading #loadingCard { display:block; }
   .note { color:var(--mut); font-size:12px; margin:6px 0; }
   /* Homerun Derby roster summary and editor */
   .mg-summary { font-size:13px; line-height:1.7; overflow-wrap:anywhere; }
@@ -151,6 +158,8 @@
 </header>
 
 <main>
+  <div class="card" id="loadingCard" role="status"><p class="note">Loading…</p></div>
+
   <!-- UNLOCK -->
   <div class="card" id="unlockCard">
     <h2>Unlock</h2>
@@ -632,7 +641,7 @@ function confirmAction(title, msg, okLabel = 'Confirm', danger = false) {
 }
 
 // ---------- unlock ----------
-function lock() { $('#app').classList.add('hide'); $('#unlockCard').classList.remove('hide'); }
+function lock() { document.documentElement.classList.remove('admin-loading'); $('#app').classList.add('hide'); $('#unlockCard').classList.remove('hide'); }
 // `secret` is what the admin just typed. The auto-unlock on load passes none and uses the secret
 // already stored — the field is empty then, so saving it would wipe the stored one.
 async function unlock(secret) {
@@ -642,6 +651,8 @@ async function unlock(secret) {
     $('#unlockCard').classList.add('hide'); $('#app').classList.remove('hide');
     toast('Unlocked');
   } catch (e) { toast(e.message, 'err'); }
+  // Loaded, or the unlock form is needed after all.
+  document.documentElement.classList.remove('admin-loading');
 }
 
 // ---------- load ----------

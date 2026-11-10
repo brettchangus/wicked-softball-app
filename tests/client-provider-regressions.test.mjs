@@ -437,13 +437,16 @@ test('admin auto-unlock keeps the stored secret; only a typed secret replaces it
   const body=adminSource.slice(start), source=body.slice(0, body.search(/^}/m)+1);
   const stored=new Map([['wickedAdminKey','saved-secret']]);
   const usedSecrets=[], classes=()=>({classList:{add(){},remove(){}}});
+  const rootClasses=new Set(['admin-loading']);
   const globals={ KEYK:'wickedAdminKey', toast(){},
+    document:{ documentElement:{ classList:{ remove:name=>rootClasses.delete(name) } } },
     localStorage:{ getItem:key=>stored.get(key) ?? null, setItem:(key,value)=>stored.set(key,value) },
     $:selector=>selector==='#secret' ? { value:'' } : classes(),
     loadAll:async()=>{ usedSecrets.push(stored.get('wickedAdminKey')); } };
   const unlock=vm.runInNewContext(`(${source})`,globals);
   await unlock();
   assert.equal(stored.get('wickedAdminKey'),'saved-secret');
+  assert.equal(rootClasses.has('admin-loading'),false);   // "Loading…" gives way once loaded
   await unlock('  typed-secret ');
   assert.equal(stored.get('wickedAdminKey'),'typed-secret');
   assert.deepEqual(usedSecrets,['saved-secret','typed-secret']);
