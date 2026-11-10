@@ -22,9 +22,13 @@ async function j(url) {
 // Wicked's season-wide record + CA-NorCal rank, from the team endpoint (api/v1/Team/{id},
 // NOT under EP/). `apex` is available year-round and updates after every game — so it
 // works pre-event when the current event's pool standings are still empty.
-export async function fetchTeamStats(teamId) {
+// `throwOnError` rethrows a failed request (an HTTP error, timeout or network failure) instead of
+// returning null, so a caller can tell "NorCal has no such team" from "the read failed".
+export async function fetchTeamStats(teamId, { throwOnError = false } = {}) {
+  let data;
+  try { data = await j(`https://norcal.registerplay.com/api/v1/Team/${teamId}`); }
+  catch (error) { if (throwOnError) throw error; return null; }
   try {
-    const data = await j(`https://norcal.registerplay.com/api/v1/Team/${teamId}`);
     // A team that hasn't played this season has no `apex` block at all (verified live on a new
     // 2027 team) — that's a real 0–0 record with no rank yet, not missing data. Only a response
     // with neither team info nor apex (unknown team) is treated as unavailable.

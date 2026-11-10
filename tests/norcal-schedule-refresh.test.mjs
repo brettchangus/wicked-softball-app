@@ -172,6 +172,52 @@ test('an applied removal re-reads a finished pool, so its stored standings drop 
   assert.equal((await storage.readResults(eventId, scope)).poolsDone[key], true);
 });
 
+test('a failed profile read keeps the stored profile, and the team is read again on the next build', async t => {
+  const { buildProviderStructure } = await import('../netlify/functions/lib/providers.js');
+  const division = { _key:'div10', name:'10U', rounds:[{ _key:'pool-r', type:'pool', name:'Pool Play', pools:[{}] }] };
+  let games = [game('p1', 1, MY_ID, 'Example Stars', 'b2', 'B Team')];
+  const failing = new Set(), profileReads = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    const team = /\/api\/v1\/Team\/([^/?]+)/.exec(String(url));
+    if (team) {
+      profileReads.push(team[1]);
+      if (failing.has(team[1])) return { ok:false, status:403 };
+      return { ok:true, json:async () => ({ info:{ city:`${team[1]} City`, state:'CA', teamClass:'10-B' },
+        apex:{ win:3, loss:1, teamClass:'10B', stateRank:7, stateTeamCount:60 } }) };
+    }
+    const fixture = router({ 'info-v3.0':common([division]), 'header4EP':{ name:'Fixture Classic' },
+      'poolDisplay/false/pool-r/1/0':pool(1, games) });
+    return { ok:true, json:async () => fixture(String(url)) };
+  });
+  const teamKey = { key:'team', norcalTeamId:MY_ID };
+  const teams = s => Object.fromEntries(Object.values(s.pools).flatMap(p => p.teams).map(x => [x.id, x]));
+  const first = await buildProviderStructure('999', teamKey);
+  first.meta.venue = { ...first.meta.venue, lat:1.2, lon:-2.3 };
+  assert.equal(first.meta.unreadProfiles, undefined);
+
+  // Week before: every profile is read. b2's and our reads fail; both keep what was stored.
+  failing.add('b2'); failing.add(MY_ID);
+  const rebuilt = await buildProviderStructure('999', teamKey, { previousStructure:first });
+  assert.deepEqual([teams(rebuilt).b2.sr, teams(rebuilt).b2.level, teams(rebuilt).b2.city], ['3-1', '10B', 'b2 City']);
+  assert.deepEqual(rebuilt.meta.wicked, first.meta.wicked);
+  assert.deepEqual(rebuilt.meta.unreadProfiles, [MY_ID, 'b2'].sort());
+
+  // Tournament day: a new team whose read fails is saved without a profile but read again next time.
+  failing.clear(); failing.add('c3');
+  games = [...games, game('p2', 2, 'c3', 'C Team', 'b2', 'B Team')];
+  profileReads.length = 0;
+  const day = await buildProviderStructure('999', teamKey, { previousStructure:first, reuseTeamProfiles:true });
+  assert.deepEqual(profileReads, ['c3']);
+  assert.equal(teams(day).c3.level, undefined);
+  assert.deepEqual(day.meta.unreadProfiles, ['c3']);
+  failing.clear();
+  profileReads.length = 0;
+  const next = await buildProviderStructure('999', teamKey, { previousStructure:day, reuseTeamProfiles:true });
+  assert.deepEqual(profileReads, ['c3']);
+  assert.deepEqual([teams(next).c3.level, teams(next).c3.city], ['10B', 'c3 City']);
+  assert.equal(next.meta.unreadProfiles, undefined);
+});
+
 test('a tournament-day refresh reuses stored team profiles, ours included, fetching only new teams', async t => {
   const { buildProviderStructure } = await import('../netlify/functions/lib/providers.js');
   const division = { _key:'div10', name:'10U', rounds:[{ _key:'pool-r', type:'pool', name:'Pool Play', pools:[{}] }] };

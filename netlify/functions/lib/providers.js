@@ -58,15 +58,19 @@ export async function buildProviderStructure(eventRef, team = {}, { providerTeam
   const divisionIds = ref.provider === 'norcal' && selection?.divisionIds?.length
     ? [...new Set([...selection.divisionIds, ...(selection.sisterDivisionIds || [])])]
     : null;
+  const profiles = teamProfileReader(previousStructure, canonicalTeamId, { reuse:reuseTeamProfiles });
   const structure = ref.provider === 'ast'
     ? await buildAstStructure(ref, { canonicalTeamId })
     : ref.provider === 'tourneymachine'
     ? await buildTourneyMachineStructure(ref, { canonicalTeamId })
     : await buildNorcalStructure(ref.eventId, {
         myId:canonicalTeamId, agePrefix:team.agePrefix || AGE_PREFIX, divisionIds,
-        geocodeFn:reuseVenueCoords(previousStructure),
-        ...(reuseTeamProfiles ? { fetchTeamStatsFn:storedTeamProfiles(previousStructure, canonicalTeamId) } : {}),
+        geocodeFn:reuseVenueCoords(previousStructure), fetchTeamStatsFn:profiles.read,
       });
+  if (ref.provider === 'norcal') {
+    if (profiles.failed.size) structure.meta.unreadProfiles = [...profiles.failed].sort();
+    else delete structure.meta.unreadProfiles;
+  }
   if (ref.provider !== 'ast') structure.meta.provider = ref.provider;
   structure.meta.providerTeamId = structure.meta.providerTeamId || ref.providerTeamId;
   if (ref.provider === 'tourneymachine') structure.meta.sourceProviderTeamId = ref.providerTeamId;
@@ -92,24 +96,44 @@ function reuseVenueCoords(previousStructure) {
     : geocode(facility);
 }
 
-// The NorCal refresh runs on every check during a tournament, and a full build fetches every
-// team's profile (season record, class, city: buildStructure). None of that changes during play
-// in a way the dashboard shows (live standings carry each team's record by then, and our own
-// record and rank are refreshed after each of our games), so those reads reuse what the stored
-// structure has, our own `meta.wicked` included. Only a team new to the schedule is fetched.
+// Team profiles (season record, class, city: NorCal's Team/{id}, one request per team) for a
+// NorCal build. A read that fails (an HTTP error such as a temporary 403, a timeout) keeps the
+// profile the stored structure has, rather than saving the team as having none, and the team is
+// listed in `meta.unreadProfiles` so the next build reads it again. A team NorCal doesn't know is
+// not a failure: it is saved without a profile, as before.
+// With `reuse` (the NorCal refresh on tournament days, which runs every check) profiles are not
+// read again: nothing in them changes during play in a way the dashboard shows (live standings
+// carry each team's record by then, and our own record and rank are refreshed after each of our
+// games), so the stored ones are used, our own `meta.wicked` included. Only a team new to the
+// schedule, or one whose last read failed, is read.
+function teamProfileReader(previousStructure, myId, { reuse = false } = {}) {
+  const stored = storedTeamProfiles(previousStructure, myId);
+  const retry = new Set(previousStructure?.meta?.unreadProfiles || []);
+  const failed = new Set();
+  const read = async id => {
+    const kept = stored(id);
+    if (reuse && kept && !retry.has(id)) return kept;
+    try { return await fetchTeamStats(id, { throwOnError:true }); }
+    catch { failed.add(id); return kept; }
+  };
+  return { read, failed };
+}
+
+// The profile a stored structure has for a team, in fetchTeamStats' shape; null when it has none.
 function storedTeamProfiles(previousStructure, myId) {
   const stored = new Map();
   for (const t of [...Object.values(previousStructure?.pools || {}).flatMap(p => p.teams || []),
     ...(previousStructure?.brackets || []).flatMap(b => b.teams || [])]) {
     if (t?.id && !stored.has(t.id)) stored.set(t.id, t);
   }
-  const wicked = previousStructure?.meta?.wicked || {};
-  return async id => {
+  const wicked = previousStructure?.meta?.wicked;
+  return id => {
     const t = stored.get(id);
-    if (!t) return fetchTeamStats(id);
-    return { season:t.sr, level:t.level || null, registeredLevel:t.registeredLevel || null, classLabel:t.norcalClass || null,
-      location:t.city || t.state ? { city:t.city || '', state:t.state || '' } : null,
-      ...(id === myId ? { season:wicked.season ?? t.sr, rank:wicked.rank ?? null, rankOf:wicked.rankOf ?? null,
+    const ours = id === myId && wicked;
+    if (!t && !ours) return null;
+    return { season:t?.sr, level:t?.level || null, registeredLevel:t?.registeredLevel || null, classLabel:t?.norcalClass || null,
+      location:t?.city || t?.state ? { city:t.city || '', state:t.state || '' } : null,
+      ...(ours ? { season:wicked.season ?? t?.sr, rank:wicked.rank ?? null, rankOf:wicked.rankOf ?? null,
         games:wicked.games || [], tournaments:wicked.tournaments || [] } : {}) };
   };
 }
