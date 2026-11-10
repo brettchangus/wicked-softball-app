@@ -2061,10 +2061,12 @@ function bracketWinningPath(level, gameNo) {
 // ============================================================
 // UPCOMING GAMES PAGER
 // ============================================================
-// Page 1 (#nxtPage0) is the next game, rendered in place by updateCountdown(). Each later game
-// gets its own page here. Later pages are rebuilt only when their content changes, so the 60s
+// Page 1 (#nxtPage0) is the next game, rendered in place by updateCountdown(). Our games earlier
+// today get pages before it, each labelled with its result, and each later game a page after it;
+// the card opens on the next game. Pages are rebuilt only when their content changes, so the 60s
 // refresh neither resets the reader's page nor re-fetches every forecast.
-let NXT_LATER_HTML = null, NXT_INDEX = 0, NXT_GAMES_KEY = null;
+const NXT_PAGES_HTML = { before:null, after:null };
+let NXT_INDEX = 0, NXT_GAMES_KEY = null;
 // Weather target per later page, for retrying a forecast that was out of range.
 const NXT_WX_TARGETS = new WeakMap();
 // Page 1's record heading is the one copy; later pages reuse its markup.
@@ -2074,6 +2076,19 @@ const NXT_RECORD_HEADING = document.querySelector('#nxtPage0 .nxt-record-heading
 function upcomingMyGames(games, now) {
   const grace = 30 * 60 * 1000;
   return games.map(g => ({ ...g, dt:new Date(g.t) })).filter(g => g.dt.getTime() + grace > now.getTime());
+}
+// Our games earlier today (Pacific) that are no longer the next game, in time order. They stay on
+// the card, ahead of the next game.
+function earlierTodayGames(games, upcoming, now) {
+  const day = t => new Date(t).toLocaleDateString('en-CA', { timeZone:'America/Los_Angeles' });
+  const today = day(now), ahead = new Set(upcoming.map(g => g.key));
+  return games.filter(g => g.t && day(g.t) === today && !ahead.has(g.key)).sort((a, b) => new Date(a.t) - new Date(b.t));
+}
+// What an earlier game's page says in its record heading, our score first: "Final · W 8–2",
+// "Live · 3–2", or nothing before the game has a score.
+function playedGameLabel(status, mine, theirs) {
+  const score = mine == null || theirs == null ? '' : ` · ${status === 'final' ? (mine > theirs ? 'W ' : mine < theirs ? 'L ' : 'T ') : ''}${mine}–${theirs}`;
+  return status === 'final' ? `Final${score}` : status === 'live' ? `Live${score}` : null;
 }
 // A later page's markup. Away team (visitor) listed first, home team second, as on page 1.
 // `condition` tags a game we only play if we win an earlier one ("If we win G4"), in the record
@@ -2090,21 +2105,23 @@ function upcomingPageHtml({ key, meta, wickedIsHome, oppRow, venue, scoutTargets
       </div>
     </div>${scoutStrips(scoutTargets).html}</div>`;
 }
-// One later page for one of our pool games: its key, header text, forecast target, and markup.
-function upcomingPage(g) {
+// One page for one of our pool games: its key, header text, forecast target, and markup. An
+// earlier game's page carries its result (`condition`, from playedGameLabel).
+function upcomingPage(g, condition = null) {
   const wickedIsHome = g.hid === MY_ID;
   const oppId = wickedIsHome ? g.aid : g.hid, opp = wickedIsHome ? g.an : g.hn;
   const dt = new Date(g.t);
   const meta = dt.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}) + '  ·  ' + dt.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
-  const html = upcomingPageHtml({ key:g.key, meta, wickedIsHome, oppRow:nextTeamRowHtml(oppId, opp),
+  const html = upcomingPageHtml({ key:g.key, meta, wickedIsHome, oppRow:nextTeamRowHtml(oppId, opp), condition,
     venue:nextVenue(g.facName || g.fac, g.field), scoutTargets:[{ id:oppId, note:null }] });
   return { key:g.key, meta, wx:g.t, html };
 }
 // One later page for a bracket game on our winning path (from bracketWinningPath). The opponent is
 // projected like page 1's: the assigned team, else a decided feeder or seed, else "Winner of G#" with a
 // scouting link for every team that can still get there. Our side is fed by the game before it on
-// the path, which we have to win to play this one; the page says so.
-function bracketUpcomingPage(level, g, wickedIsTop) {
+// the path, which we have to win to play this one; the page says so. A game already played today
+// says its result instead (`result`, from playedGameLabel).
+function bracketUpcomingPage(level, g, wickedIsTop, result = null) {
   const oppId = wickedIsTop ? g.botId : g.topId, oppName = wickedIsTop ? g.botName : g.topName;
   const oppSeed = parseInt(wickedIsTop ? g.botSeed : g.topSeed) || null, oppGame = (wickedIsTop ? g.botGame : g.topGame) ?? null;
   const slot = oppId ? { team:{ id:oppId, name:oppName } } : projectBracketSlot(level, oppSeed, oppGame);
@@ -2118,7 +2135,7 @@ function bracketUpcomingPage(level, g, wickedIsTop) {
   const key = g.key || `${level}:${g.gameNo}`;
   const feeder = Number(wickedIsTop ? g.topGame : g.botGame);
   const html = upcomingPageHtml({ key, meta, wickedIsHome, oppRow:bracketOppRowHtml(slot),
-    condition:feeder > 0 ? `If we win G${feeder}` : null,
+    condition:result || (feeder > 0 ? `If we win G${feeder}` : null),
     venue:nextVenue(g.facName || g.fac, g.field),
     scoutTargets:bracketScoutTargets(bracketSlotCandidates(level, oppSeed, oppId, oppName, oppGame), slot?.label || null) });
   const wx = g.time || (fallbackTs ? new Date(`${TOURNAMENT.bracketDate} ${fallbackTs}`) : { day: TOURNAMENT.bracketDate });
@@ -2129,27 +2146,36 @@ function upcomingWeatherSlot(page) {
   const row = page.querySelector('.nxt-weather-row');
   return { row, icon:row.querySelector('.nxt-weather-icon'), temp:row.querySelector('.nxt-weather-temp'), wind:row.querySelector('.nxt-weather-wind') };
 }
-// `pages` are the later pages (upcomingPage / bracketUpcomingPage); `firstKey` identifies page 1's
-// game. When the set of games changes (a game drops off 30 minutes after its start), the card is
-// rebuilt and returns to page 1; other changes keep the reader's page.
-function renderUpcomingPages(pages, firstKey) {
+// `pages` are the later pages and `earlier` today's earlier games (upcomingPage /
+// bracketUpcomingPage); `firstKey` identifies page 1's game. The card opens on page 1, the next
+// game. When the set of games changes (the next game moves on 30 minutes after its start), it
+// returns there; other changes keep the reader's page.
+function renderUpcomingPages(pages, firstKey, earlier = []) {
   const rail = document.getElementById('nxtRail'), page0 = document.getElementById('nxtPage0');
   // Page 1's header text, as updateCountdown() just set it.
   page0.dataset.meta = document.getElementById('nxtDatetime').textContent;
-  const gamesKey = [firstKey, ...pages.map(p => p.key)].join('|');
-  if (NXT_GAMES_KEY !== null && gamesKey !== NXT_GAMES_KEY) rail.scrollLeft = 0;
+  placeUpcomingPages(page0, earlier, 'before');
+  placeUpcomingPages(page0, pages, 'after');
+  const gamesKey = [...earlier.map(p => p.key), firstKey, ...pages.map(p => p.key)].join('|');
+  if (gamesKey !== NXT_GAMES_KEY) rail.scrollLeft = earlier.length * rail.clientWidth;
   NXT_GAMES_KEY = gamesKey;
-  const html = pages.map(p => p.html).join('');
-  if (html !== NXT_LATER_HTML) {
-    rail.querySelectorAll('.nxt-page:not(#nxtPage0)').forEach(node => node.remove());
-    page0.insertAdjacentHTML('afterend', html);
-    NXT_LATER_HTML = html;
-    rail.querySelectorAll('.nxt-page:not(#nxtPage0)').forEach((node, i) => {
-      NXT_WX_TARGETS.set(node, pages[i].wx);
-      fetchWeather(pages[i].wx, upcomingWeatherSlot(node));
-    });
-  }
   syncUpcomingPager();
+}
+// Puts `pages` before or after page 1, replacing the ones there, when their markup changed.
+function placeUpcomingPages(page0, pages, side) {
+  const html = pages.map(p => p.html).join('');
+  if (html === NXT_PAGES_HTML[side]) return;
+  NXT_PAGES_HTML[side] = html;
+  const neighbour = () => side === 'before' ? page0.previousElementSibling : page0.nextElementSibling;
+  for (let node = neighbour(); node?.classList.contains('nxt-page'); node = neighbour()) node.remove();
+  page0.insertAdjacentHTML(side === 'before' ? 'beforebegin' : 'afterend', html);
+  const nodes = [];
+  for (let node = neighbour(); node?.classList.contains('nxt-page'); node = side === 'before' ? node.previousElementSibling : node.nextElementSibling) nodes.push(node);
+  if (side === 'before') nodes.reverse();
+  nodes.forEach((node, i) => {
+    NXT_WX_TARGETS.set(node, pages[i].wx);
+    fetchWeather(pages[i].wx, upcomingWeatherSlot(node));
+  });
 }
 // Updates the dots, counter, arrows and header for the page in view, keeps keyboard focus out of
 // pages that are off screen, and retries the page's forecast if it was out of range.
@@ -2200,7 +2226,7 @@ function goToUpcomingPage(index) {
 })();
 
 function updateCountdown() {
-  let scoutTargets=[], laterPages=[], firstKey=null;
+  let scoutTargets=[], laterPages=[], earlierPages=[], firstKey=null;
   try {
   if (SEASON_OVER) return;
   if (SCHEDULE_PENDING) {
@@ -2219,6 +2245,7 @@ function updateCountdown() {
   }
   const now = new Date();
   const upcomingGames = upcomingMyGames(MY_GAMES, now);
+  earlierPages = earlierTodayPages(upcomingGames, now);
   const projOppRow = bracketOppRowHtml;
   // Later pages for a bracket game: the games we play next if we keep winning.
   const pathPages = (level, g) => bracketWinningPath(level, g.gameNo).map(p => bracketUpcomingPage(level, p.game, p.wickedIsTop));
@@ -2238,7 +2265,7 @@ function updateCountdown() {
 
     function showPlacement(bracketLabel, p, dateLabel) {
       document.getElementById('nxtDatetime').textContent = dateLabel;
-      document.querySelector('.nxt-card-body').innerHTML =
+      document.querySelector('#nxtPage0 .nxt-card-body').innerHTML =
         `<div class="nxt-placement">` +
           `<div class="nxt-pl-tourney">${historyEsc(TOURNAMENT.name)}</div>` +
           `<div class="nxt-pl-glow"><span class="nxt-pl-trophy">${trophyIcon(p.place,'trophy-3d')}</span></div>` +
@@ -2367,7 +2394,26 @@ function updateCountdown() {
   // pages for our winning path (above).
   firstKey = next.key;
   laterPages = upcomingGames.slice(1).map(upcomingPage);
-  } finally { setNextScoutingOpponents(scoutTargets); renderUpcomingPages(laterPages, firstKey); }
+  } finally { setNextScoutingOpponents(scoutTargets); renderUpcomingPages(laterPages, firstKey, earlierPages); }
+}
+// Pages for our games earlier today, each with its result: pool games (or a bracket-only event's
+// games) past the next one, then bracket games already played today.
+function earlierTodayPages(upcomingGames, now) {
+  const ours = (g, top, bot) => g.hid === MY_ID ? [top, bot] : [bot, top];
+  const pages = earlierTodayGames(MY_GAMES, upcomingGames, now).map(g => {
+    const score = liveScores[g.key];
+    return upcomingPage(g, playedGameLabel(gameStatuses[g.key], ...(score ? ours(g, score[0], score[1]) : [])));
+  });
+  // A bracket-only event's bracket games are its MY_GAMES already.
+  const played = BRACKET_ONLY ? null : getWickedBracketStatus();
+  if (!played) return pages;
+  const frame = BRACKETS.find(b => b.level === played.level)?.frame || [];
+  const games = played.completed.map(g => ({ ...g, t:g.time, key:g.key || `${played.level}:${g.gameNo}` }));
+  return [...pages, ...earlierTodayGames(games, [], now).map(g => {
+    const top = g.topId === MY_ID;
+    return bracketUpcomingPage(played.level, bracketGameWithFrame(frame.find(f => Number(f.gameNo) === Number(g.gameNo)), g), top,
+      playedGameLabel(_normStatus(g.status), top ? g.topScore : g.botScore, top ? g.botScore : g.topScore));
+  })];
 }
 
 // ============================================================

@@ -632,6 +632,22 @@ test('a game stays on the Upcoming Games card until 30 minutes after its start',
   assert.deepEqual(keys('2026-10-17T20:50:00Z'),['late']);           // 30 minutes in: moves on
   assert.deepEqual(keys('2026-10-17T22:15:00Z'),[]);
 });
+test('earlier games today stay on the Upcoming Games card, ahead of the next game, with their results',()=>{
+  // Pacific times: yesterday 8 PM, then today 9 AM, 11 AM and 2:40 PM; it is now noon.
+  const games=[{key:'late',t:'2026-10-17T21:40:00Z'},{key:'yday',t:'2026-10-17T03:00:00Z'},
+    {key:'mid',t:'2026-10-17T18:00:00Z'},{key:'early',t:'2026-10-17T16:00:00Z'}];
+  const now=new Date('2026-10-17T19:00:00Z');
+  const upcoming=client('upcomingMyGames')(games,now);
+  assert.deepEqual([...upcoming.map(g=>g.key)],['late']);
+  assert.deepEqual([...client('earlierTodayGames')(games,upcoming,now).map(g=>g.key)],['early','mid']);
+  const label=client('playedGameLabel');
+  assert.equal(label('final',8,2),'Final · W 8–2');
+  assert.equal(label('final',1,4),'Final · L 1–4');
+  assert.equal(label('final',3,3),'Final · T 3–3');
+  assert.equal(label('final'),'Final');
+  assert.equal(label('live',3,2),'Live · 3–2');
+  assert.equal(label(null),null);
+});
 // What the Upcoming Games page builders need, with the shared shell and scouting links wired in.
 function upcomingPageGlobals(TOURNAMENT,SCOUT_SUMMARIES){
   const g={MY_ID:'us',MY_NAME:'Wicked Elite',historyEsc,TOURNAMENT,NXT_RECORD_HEADING:'<div class="heading"><span></span><span>W–L</span></div>',
