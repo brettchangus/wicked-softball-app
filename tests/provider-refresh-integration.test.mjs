@@ -140,6 +140,53 @@ test('Re-run setup that removes NorCal games re-reads finished pools, so their s
   assert.deepEqual((await readResults(eventId,scope)).standings[key].map(r => r.record),['1-0','0-1']);
 });
 
+test('a frozen schedule keeps the stored games while scores keep updating, until Re-run setup', async t => {
+  const admin = (await import('../netlify/functions/admin.js')).default;
+  const {ensureScopedModel,readSeason,writeSeason,writeOverrides,readOverrides} = await import('../netlify/functions/lib/snapshot.js');
+  await seedTestSite({ norcalTeamId:MY_ID, astRegion:'South Bay' });
+  const season = await readSeason('team','season');
+  season.featuredEventKey = 'frozen-test'; season.status = 'active';
+  season.events['frozen-test'] = {key:'frozen-test',providerRef:TM_REF.key,providerTeamId:TM_REF.providerTeamId,config:{}};
+  await writeSeason(season);
+  const scope = {teamKey:'team',seasonKey:'season',eventKey:'frozen-test'};
+  const post = body => admin(new Request('http://localhost/admin?key=test-admin-secret',{method:'POST',body:JSON.stringify({...scope,...body})}));
+  const state = async () => (await post({action:'getState'})).json();
+  // The switch is saved on the tournament and served to the admin page.
+  assert.equal((await (await post({action:'setApplyScheduleChanges',enabled:false})).json()).ok,true);
+  assert.equal((await state()).config.events[TM_REF.key].applyScheduleChanges,false);
+
+  const parsed = normalizeTourneyMachineIds(parseTourneyMachineHtml(divisionHtml(),TM_REF),TM_REF.providerTeamId,MY_ID);
+  const structure = await buildTourneyMachineStructureFromParsed(TM_REF,parsed,{canonicalTeamId:MY_ID,fetchTeamStatsFn:async()=>null});
+  await writeStructure(TM_REF.key,structure,scope);
+  const [p1,p2] = structure.pools.A.games.map(g => g.key);
+  await writeOverrides(TM_REF.key,{[p1]:{topScore:8,botScore:2}},scope);
+  let html = divisionHtml({scores:{P1:[7,2]}});
+  t.mock.method(globalThis,'fetch',async address => String(address).includes('tourneymachine.com') ? new Response(html) : new Response('',{status:404}));
+  const context = {...scope,scope,team:{norcalTeamId:MY_ID},catalog:{defaultTeamKey:'team'},
+    event:(await readSeason('team','season')).events['frozen-test']};
+  await runScoreCheck(TM_REF.key,structure,{context});
+  // The site moves a game, adds one and reuses P1's number. None of it applies, however many
+  // checks show it: the stored games, P1's score and its override stay, and P2's score updates.
+  html = divisionHtml({scores:{P1:[1,0],P2:[4,3]},extra:`<table>${scheduleRow({no:'P4'})}</table>`})
+    .replaceAll('9:30 AM','10:30 AM').replace('id-P1','replacement-id');
+  for (let i = 0; i < 3; i++) await runScoreCheck(TM_REF.key,await readStructure(TM_REF.key,scope),{context});
+  const kept = await readStructure(TM_REF.key,scope), results = await readResults(TM_REF.key,scope);
+  assert.deepEqual(kept.pools,structure.pools);
+  assert.equal(kept.meta.pendingScheduleChange,undefined);
+  assert.equal(results.games[p1].topScore,7); assert.equal(results.games[p2].topScore,4);
+  assert.deepEqual((await readOverrides(TM_REF.key,scope))[p1],{topScore:8,botScore:2});
+  assert.deepEqual((await state()).scheduleLog,[]);
+  // Re-run setup applies the site's schedule, moving the override into the log.
+  assert.equal((await (await post({action:'runSetup',confirmRemovals:true})).json()).ok,true);
+  const applied = await readStructure(TM_REF.key,scope);
+  assert.equal(applied.pools.A.games[0].sourceGameId,'replacement-id');
+  assert.equal(applied.pools.A.games.length,4);
+  assert.equal((await readOverrides(TM_REF.key,scope))[p1],undefined);
+  // Turning it back on removes the setting.
+  await post({action:'setApplyScheduleChanges',enabled:true});
+  assert.equal('applyScheduleChanges' in (await state()).config.events[TM_REF.key],false);
+});
+
 test('a bracket game missing from one page keeps its score, and the unconfirmed removal is logged', async t => {
   const scope = {teamKey:'test',seasonKey:'fall',eventKey:'bracket-gap'};
   const context = {...scope,scope,team:{norcalTeamId:'canonical'},catalog:{defaultTeamKey:'test'}};

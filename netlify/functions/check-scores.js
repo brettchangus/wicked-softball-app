@@ -9,7 +9,7 @@
 //   30 minutes from the tournament's first day through its last.
 import { buildProviderStructure, structureIsCurrent, norcalScheduleRefreshDue, applyNorcalScheduleRefresh, isTournamentDay } from './lib/providers.js';
 import { listSeasonContexts, readStructure, writeStructure, readOverrides, recordScheduleChanges, readSetupAttempt, writeSetupAttempt, clearSetupAttempt, readGameChangerRecords } from './lib/snapshot.js';
-import { hasScheduleChanges, scheduleLogEntry, unconfirmedLogEntry } from './lib/schedule-changes.js';
+import { hasScheduleChanges, scheduleLogEntry, unconfirmedLogEntry, appliesScheduleChanges } from './lib/schedule-changes.js';
 import { SETUP_VERSION } from './lib/tournament.js';
 import { effectiveSelection } from './lib/context.js';
 import { runScoreCheck } from './lib/scores.js';
@@ -30,8 +30,11 @@ export default async function handler() {
     // this context. They run alongside setup and the score check, never ahead of them, and are
     // collected before the tick returns.
     if (structure) recordRefreshes.push(refreshRecordsIfDue(context, structure, todayPT));
-    if (!structureIsCurrent(structure, eventId, team, selection) || (structure?.meta?.schedulePending
-      && Date.now() - Date.parse(structure.meta.generatedAt || 0) >= 3600000)) {
+    // A frozen schedule (appliesScheduleChanges) changes only through Re-run setup: no rebuild, no
+    // refresh. There is nothing to freeze before the schedule is published.
+    const frozen = Boolean(structure && !structure.meta?.schedulePending && !appliesScheduleChanges(event));
+    if (!frozen && (!structureIsCurrent(structure, eventId, team, selection) || (structure?.meta?.schedulePending
+      && Date.now() - Date.parse(structure.meta.generatedAt || 0) >= 3600000))) {
       // Only defer while there is nothing live to poll (no structure yet, or a pending schedule).
       // A published-but-outdated structure keeps retrying every tick so a transient failure
       // doesn't pause score checks for an hour mid-event.
@@ -60,7 +63,7 @@ export default async function handler() {
     // "pull scores" does): one already finished is otherwise never read again, so its stored
     // standings and bracket games would still include the removed games.
     let repollAll = false;
-    if (norcalScheduleRefreshDue(structure, todayPT, Date.now())) {
+    if (!frozen && norcalScheduleRefreshDue(structure, todayPT, Date.now())) {
       const checkedAt = new Date(Date.now()).toISOString();
       try {
         // On tournament days this runs every check, so it reuses the stored team profiles.

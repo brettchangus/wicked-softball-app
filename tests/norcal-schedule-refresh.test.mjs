@@ -32,6 +32,9 @@ test('refresh is due hourly in the week before the first day and on every check 
   assert.equal(norcalScheduleRefreshDue({ meta:meta({ scheduleCheckedAt:new Date(now - HOUR).toISOString() }) }, '2026-09-14', now), true);
   assert.equal(norcalScheduleRefreshDue({ meta:meta({ provider:'tourneymachine' }) }, '2026-09-14', now), false);
   assert.equal(norcalScheduleRefreshDue({ meta:meta({ schedulePending:true }) }, '2026-09-14', now), false);
+  // A removal waiting for its second read is read again on the next check.
+  const recent = new Date(now - 60000).toISOString();
+  assert.equal(norcalScheduleRefreshDue({ meta:meta({ scheduleCheckedAt:recent, pendingScheduleChange:{ removed:1 } }) }, '2026-09-14', now), true);
 });
 
 const structure = (games, name = 'NorCal Classic') => ({ meta:{ name, provider:'norcal' }, poolOrder:['A'], brackets:[],
@@ -120,6 +123,25 @@ test('the cron re-reads a published NorCal schedule hourly before play and appli
   fetches = 0;
   assert.doesNotMatch(await (await handler()).text(), /schedule/);
   assert.equal(fetches, 0);
+
+  // Frozen by the admin: a due refresh and an outdated structure are both left alone.
+  const frozen = await storage.readSeason('team', 'season');
+  frozen.events['norcal-refresh'].config = { applyScheduleChanges:false };
+  await storage.writeSeason(frozen);
+  const outdated = await storage.readStructure(eventId, scope);
+  outdated.meta.setupVersion = 'old';
+  await storage.writeStructure(eventId, outdated, scope);
+  gameTime = '2026-08-01T12:00:00';
+  now += 2 * HOUR;
+  fetches = 0;
+  assert.doesNotMatch(await (await handler()).text(), /schedule|setup/);
+  assert.equal(fetches, 0);
+  const still = await storage.readStructure(eventId, scope);
+  assert.deepEqual([still.meta.setupVersion, still.pools[still.poolOrder[0]].games[0].time], ['old', '2026-08-01T10:30:00']);
+  frozen.events['norcal-refresh'].config = {};
+  await storage.writeSeason(frozen);
+  await storage.writeStructure(eventId, { ...still, meta:{ ...still.meta, setupVersion:SETUP_VERSION } }, scope);
+  gameTime = '2026-08-01T10:30:00';
 
   // The pool's request fails: its game must not be read as removed.
   now += HOUR;

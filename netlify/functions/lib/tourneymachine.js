@@ -398,8 +398,11 @@ function feed(name) {
 // looks like removed games. Until then the stored schedule is kept with
 // `meta.pendingScheduleChange` set, and the score check keeps the stored results of games that
 // change is about. Returns the structure to store plus what changed, for the schedule change log.
-export function reconcileTourneyMachineStructure(previous, next, at = new Date(Date.now()).toISOString()) {
+// With `frozen` (lib/schedule-changes.js appliesScheduleChanges) nothing applies: the stored
+// structure is returned as it is, with what the page shows differently.
+export function reconcileTourneyMachineStructure(previous, next, at = new Date(Date.now()).toISOString(), { frozen = false } = {}) {
   const changes = { ...structureChanges(previous, next), replaced:changedTourneyMachineIdentities(previous, next) };
+  if (frozen) return { applied:false, changes, unconfirmed:null, structure:previous };
   const { apply, pending, unconfirmed } = confirmScheduleChange(previous.meta?.pendingScheduleChange, changes, at);
   if (!apply) return { applied:false, changes, unconfirmed, structure:{ ...previous, meta:{ ...previous.meta, pendingScheduleChange:pending } } };
   preserveTourneyMachineTopology(previous, next);

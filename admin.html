@@ -138,7 +138,7 @@
   .sched-change:first-child { border-top:none; }
   .sched-change .when { color:var(--mut); font-size:12px; }
   .sched-change ul { margin:4px 0 0; padding-left:18px; }
-  .sched-change .attention { color:var(--warn); }
+  .sched-change .attention, .sched-change.attention { color:var(--warn); }
 
 
 </style>
@@ -306,7 +306,8 @@
     <!-- SCHEDULE CHANGES (getState.scheduleLog, lib/schedule-changes.js) -->
     <details class="card" id="scheduleChangesCard">
       <summary>Schedule changes<span class="collapsed-context" id="scheduleChangesSummary"></span></summary>
-      <p class="note">Changes the tournament website made to this tournament's schedule. They apply on their own; removed games and reused game numbers once two checks in a row show them.</p>
+      <p class="note" id="scheduleChangesNote"></p>
+      <label style="display:flex;align-items:center;gap:6px;color:var(--txt)"><input type="checkbox" id="scheduleAutoApply" style="width:auto"> Apply schedule changes from the tournament site</label>
       <div id="scheduleChanges"></div>
     </details>
 
@@ -759,12 +760,35 @@ function renderScheduleChanges() {
       + 'was taken off that number, since it is now a different game. Re-enter it on the right game if it still applies.</li>');
     return `<div class="sched-change">${head}${esc(totals || 'No game changes')}${items.length + attention.length ? `<ul>${[...attention, ...items].join('')}</ul>` : ''}</div>`;
   });
-  const waiting = pending ? `<div class="sched-change attention">Waiting for the next check to confirm: ${esc([pending.removed && count(pending.removed, 'removed game'),
+  const auto = cfg().applyScheduleChanges !== false;
+  const waiting = pending && auto ? `<div class="sched-change attention">Waiting for the next check to confirm: ${esc([pending.removed && count(pending.removed, 'removed game'),
     pending.replaced && count(pending.replaced, 'reused game number')].filter(Boolean).join(', '))} (first seen ${esc(when(pending.firstSeenAt))}).</div>` : '';
   $('#scheduleChanges').innerHTML = waiting + (rows.join('') || '<p class="note">No schedule changes recorded yet.</p>');
   $('#scheduleChangesSummary').textContent = [log.length ? `${count(log.length, 'change')} · last ${when(log[0].at)}` : 'None recorded',
-    pending && 'one waiting to confirm'].filter(Boolean).join(' · ');
+    !auto && 'schedule frozen', auto && pending && 'one waiting to confirm'].filter(Boolean).join(' · ');
+  $('#scheduleAutoApply').checked = auto;
+  $('#scheduleAutoApply').disabled = !STATE?.activeEventKey;
+  $('#scheduleChangesNote').textContent = auto
+    ? "Changes the tournament website made to this tournament's schedule. They apply on their own; removed games and reused game numbers once two checks in a row show them."
+    : 'The schedule is frozen: nothing from the tournament site changes it until you run Re-run setup. Scores are still read from the site, and can be corrected with overrides in Games.';
 }
+$('#scheduleAutoApply').onchange = async () => {
+  const box = $('#scheduleAutoApply'), enabled = box.checked;
+  box.checked = !enabled;   // stays as it was unless the change is confirmed and saved
+  const ok = await confirmAction(enabled ? 'Apply schedule changes from the site?' : 'Freeze the schedule?',
+    enabled
+      ? 'Schedule changes on the tournament site (times, fields, added and removed games) will apply on their own again, starting with the next check.'
+      : 'Nothing from the tournament site will change this tournament\'s schedule (times, fields, added or removed games) until you run Re-run setup. Use it when the site has problems or blocks us. Scores are still read from the site.',
+    enabled ? 'Turn on' : 'Freeze');
+  if (!ok) return;
+  try {
+    await api('setApplyScheduleChanges', { enabled });
+    const config = STATE.config.events[STATE.activeEventId] || (STATE.config.events[STATE.activeEventId] = {});
+    if (enabled) delete config.applyScheduleChanges; else config.applyScheduleChanges = false;
+    renderScheduleChanges();
+    toast(enabled ? 'Schedule changes apply from the site' : 'Schedule frozen');
+  } catch (error) { toast(error.message, 'err'); }
+};
 
 function renderContext() {
   const teams = CATALOG?.teams || {};

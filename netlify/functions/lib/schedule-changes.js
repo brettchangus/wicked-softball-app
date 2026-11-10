@@ -35,6 +35,12 @@ export function structureChanges(oldStructure, nextStructure) {
 export const hasScheduleChanges = changes => ['added', 'changed', 'removed', 'replaced']
   .some(kind => changes?.[kind]?.length);
 
+// Whether the tournament site's schedule changes apply to this tournament (the default). An admin
+// can freeze the schedule per tournament (admin Schedule changes card, `config.applyScheduleChanges`
+// false), for when the site has problems or blocks us: no provider read then changes the stored
+// schedule (no refresh, no automatic rebuild), only Re-run setup does. Scores are still read.
+export const appliesScheduleChanges = event => event?.config?.applyScheduleChanges !== false;
+
 // `pending` is the unconfirmed change stored from the previous read (`meta.pendingScheduleChange`).
 // Returns whether this read applies, what to store as pending now, and a previous pending change
 // that this read did not repeat (a partial read, or a change the provider undid), for the log.

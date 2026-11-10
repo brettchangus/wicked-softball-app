@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   confirmScheduleChange, withdrawnTeams, moveReplacedOverrides, scheduleLogEntry, unconfirmedLogEntry,
-  appendScheduleLog, hasScheduleChanges, SCHEDULE_LOG_LIMIT,
+  appendScheduleLog, hasScheduleChanges, SCHEDULE_LOG_LIMIT, appliesScheduleChanges,
 } from '../netlify/functions/lib/schedule-changes.js';
 
 const structure = games => ({ meta:{ provider:'norcal' }, poolOrder:['A'], brackets:[],
@@ -30,6 +30,12 @@ test('a removal or reused number applies only when the next read shows the same 
   assert.equal(restored.apply, true); assert.equal(restored.pending, null); assert.equal(restored.unconfirmed.firstSeenAt, 'T1');
 
   assert.equal(confirmScheduleChange(null, changes({ replaced:['g1'] }), 'T1').apply, false);
+});
+
+test('a tournament applies schedule changes unless an admin froze its schedule', () => {
+  assert.equal(appliesScheduleChanges({ config:{} }), true);
+  assert.equal(appliesScheduleChanges(undefined), true);
+  assert.equal(appliesScheduleChanges({ config:{ applyScheduleChanges:false } }), false);
 });
 
 test('the log entry names the games as they were and the teams left with no games', () => {

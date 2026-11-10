@@ -12,7 +12,7 @@ import { assignedTeamId, fetchTeamStats } from './norcal.js';
 import { fetchTourneyMachine, normalizeTourneyMachineIds, buildTourneyMachineStructureFromParsed, reconcileTourneyMachineStructure } from './tourneymachine.js';
 import { parseEventRef } from './providers.js';
 import { readResults, writeResults, readOverrides, removeMovedOverrides, recordScheduleChanges, readConfig, writeConfig, writeSeason, writeStructure } from './snapshot.js';
-import { hasScheduleChanges, moveReplacedOverrides, scheduleLogEntry, unconfirmedLogEntry } from './schedule-changes.js';
+import { hasScheduleChanges, moveReplacedOverrides, scheduleLogEntry, unconfirmedLogEntry, appliesScheduleChanges } from './schedule-changes.js';
 import { loadTeamDisplay } from './team-display.js';
 
 const POOL_API    = (roundKey, n) => `https://norcal.registerplay.com/api/v1/EP/poolDisplay/false/${roundKey}/${n}/0`;
@@ -199,7 +199,7 @@ export async function runScoreCheck(eventId, structure, { force = false, context
       canonicalTeamId:activeTeamId, fetchTeamStatsFn:async () => structure.meta.wicked || null,
     });
     const scope = context?.scope || null, at = new Date().toISOString();
-    const refresh = reconcileTourneyMachineStructure(structure, fresh, at);
+    const refresh = reconcileTourneyMachineStructure(structure, fresh, at, { frozen:!appliesScheduleChanges(context?.event) });
     const refreshed = refresh.structure;
     // While a removal or reused game number waits for the next page to confirm it, the stored
     // schedule stays, and so do the stored results of those games: a reused number's row on the
@@ -237,9 +237,10 @@ export async function runScoreCheck(eventId, structure, { force = false, context
         officialPoolRank:played ? index + 1 : null,
         officialRank:played && structure.poolOrder.length === 1 ? index + 1 : null }));
     }
-    // The page's standings follow its own schedule; while a change waits, keep the stored ones,
-    // which match the stored results.
-    if (refresh.applied) {
+    // The page's standings follow its own schedule; while it has removed or reused games the
+    // stored schedule doesn't (a change waiting, or a frozen schedule), keep the stored ones, which
+    // match the stored results.
+    if (refresh.applied || !(refresh.changes.removed.length || refresh.changes.replaced.length)) {
       if (JSON.stringify(results.standings) !== JSON.stringify(nextByPool)) changed = true;
       results.standings = nextByPool;
     }

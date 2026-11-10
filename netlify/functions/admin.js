@@ -304,6 +304,17 @@ export default async function handler(req) {
         return await done(scope, { key: body.key, cleared: true });
       }
 
+      // ---- Schedule changes: apply the tournament site's schedule changes (the default), or freeze
+      // the schedule until Re-run setup (lib/schedule-changes.js appliesScheduleChanges) ----
+      case 'setApplyScheduleChanges': {
+        if (!event) return json({ error:'no tournament selected' }, 400);
+        const enabled = body.enabled !== false;
+        await updateEventConfig(context, config => {
+          if (enabled) delete config.applyScheduleChanges; else config.applyScheduleChanges = false;
+        });
+        return json({ ok:true, applyScheduleChanges:enabled });
+      }
+
       // ---- Client config (links / editorial / placement / venue) ----
       case 'setEventConfig': {
         const incoming = body.config || {};
