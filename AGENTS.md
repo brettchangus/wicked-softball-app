@@ -14,3 +14,7 @@ Use `--shots` or `--video` to capture only one. The capture needs installed Chro
 The server renders the real dashboard using only fictional identities, players, venues and tournament templates from `scripts/readme-media/`. Never point it at private snapshots, Blob data or live provider data. The capture freezes the clock at `SCENARIO_TIMES` and uses the real snapshot merge and scouting metrics. Review the generated frames when the UI changes.
 
 When editing an existing file, preserve whether it ends with a newline. Leave changes uncommitted and unpushed unless the user explicitly requests otherwise.
+
+## Code review
+
+- **Always state each finding's severity in the review report.** Label every listed finding (e.g. Critical / High / Medium / Low) and keep the list ordered most severe first.
