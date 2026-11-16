@@ -557,10 +557,15 @@ export default async function handler(req) {
       // stored schedule and scores are kept, and it stays the active tournament if it was.
       case 'setEventCancelled': {
         if (!event) return json({ error:'unknown event — save it first' }, 404);
-        if (body.cancelled === false) { delete event.cancelled; delete event.cancelledAt; }
-        else if (!event.cancelled) { event.cancelled = true; event.cancelledAt = new Date().toISOString(); }
-        await writeSeason(season);
-        return await done(scope, { eventKey:event.key, cancelled:!!event.cancelled, season });
+        // Re-read right before writing (as updateEventConfig does), so a save made since this
+        // request started is not overwritten.
+        const latest = await readSeason(context.teamKey, context.seasonKey) || season;
+        const target = latest.events?.[event.key];
+        if (!target) return json({ error:'unknown event — save it first' }, 404);
+        if (body.cancelled === false) { delete target.cancelled; delete target.cancelledAt; }
+        else if (!target.cancelled) { target.cancelled = true; target.cancelledAt = new Date().toISOString(); }
+        await writeSeason(latest);
+        return await done(scope, { eventKey:target.key, cancelled:!!target.cancelled, season:latest });
       }
 
       case 'completeSeason':
@@ -809,6 +814,8 @@ export default async function handler(req) {
           discovery:reuse ? existing.discovery
             : { detectedAt:new Date().toISOString(), provider:detectionProvider, detected, manual },
         };
+        // A different tournament under the same key starts over: it is not the one that was cancelled.
+        if (replacingProvider) { delete next.cancelled; delete next.cancelledAt; }
         season.events = season.events || {};
         season.events[nextEventKey] = next;
         const nextRow = {

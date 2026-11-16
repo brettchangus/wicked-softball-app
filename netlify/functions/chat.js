@@ -15,7 +15,7 @@ import { verifyArchiveBundle } from './lib/archive.js';
 import { withSeedingRules } from './lib/seeding.js';
 import { applyTeamDisplay, editedTeamLabels, registeredTeamLabels, withRecentResultNames } from './lib/opponents.js';
 import { loadHistoryTeamLabels, loadTeamDisplay } from './lib/team-display.js';
-import { seasonIsComplete, withCancelledRows } from './lib/context.js';
+import { seasonIsComplete, withCancelledMeta, withCancelledRows } from './lib/context.js';
 import { MY_ID } from './lib/tournament.js';
 
 const MODEL = 'claude-haiku-4-5';
@@ -197,11 +197,11 @@ export function buildScheduleContext(snap, team = {}) {
     }
   }
 
-  // Nothing is projected for a cancelled tournament: its remaining games will not be played.
-  if (m.cancelled) return lines.join('\n');
-
-  const frameCtx = buildBracketFrameContext(snap);
+  // A cancelled tournament keeps its posted bracket tree, but nothing is projected for it: its
+  // remaining games will not be played.
+  const frameCtx = buildBracketFrameContext(snap, { outcomes:!m.cancelled });
   if (frameCtx) { lines.push(''); lines.push(frameCtx); }
+  if (m.cancelled) return lines.join('\n');
 
   const projection = buildBracketProjection(snap);
   if (projection) { lines.push(''); lines.push(projection); }
@@ -398,7 +398,8 @@ export function buildSeasonHistoryContext(snap, config = {}) {
 // >0 = winner of |n|, <0 = loser of |n| (the consolation/placement path); abs(gameNo) is unique across
 // the bracket, and a negative gameNo marks a placement game. Returns text, or null when no frame is
 // posted yet (so it stays out of the way pre-bracket, where BRACKET PROJECTION handles seeding).
-export function buildBracketFrameContext(snap) {
+// `outcomes:false` keeps the posted bracket tree but leaves out our next-game and projected-run blocks.
+export function buildBracketFrameContext(snap, { outcomes = true } = {}) {
   const myId = snap.meta?.providerTeamId || MY_ID;
   const brackets = Array.isArray(snap.brackets) ? snap.brackets : Object.values(snap.brackets || {});
   const framed = brackets.filter(b => Array.isArray(b.frame) && b.frame.length);
@@ -481,7 +482,7 @@ export function buildBracketFrameContext(snap) {
       if (!pick || String(t) < String(pick.t)) pick = { b, g, t };
     }
   }
-  if (pick) {
+  if (pick && outcomes) {
     const { b, g } = pick;
     const games = liveOf(b.level);
     const A = Math.abs(g.gameNo);
@@ -767,8 +768,7 @@ export default async function handler(req) {
       snap = { meta:{ name:'No active tournament', schedulePending:true } };
     }
     if (!snap) return json({ error: "The schedule isn't loaded yet — check back once games are posted." }, 503);
-    snap = withSeedingRules(snap, archivedEvent || event);
-    if (event?.cancelled) snap = { ...snap, meta:{ ...snap.meta, cancelled:true } };
+    snap = withCancelledMeta(withSeedingRules(snap, archivedEvent || event), event);
     // Same opponent names the dashboard shows (an admin's name/coach edits) — in the games and in
     // a roster's registered-team list, which has no ids for applyTeamDisplay to rewrite.
     const directoryEntries = await readDirectoryEntries();

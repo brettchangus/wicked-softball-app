@@ -222,7 +222,8 @@ body.schedule-pending .sb-toggle-wrap, body.schedule-pending #poolTabs, body.sch
 body.tournament-cancelled #tourneyCancelled{display:inline-flex;}
 body.tournament-cancelled #cancelledCard{display:block;}
 body.tournament-cancelled #nextGameCard,
-body.tournament-cancelled #firstPitch{display:none!important;}
+body.tournament-cancelled #firstPitch,
+body.tournament-cancelled .sb-bell{display:none!important;}
 .tourney-cancelled-chip{margin-left:8px;vertical-align:middle;background:#fee2e2;color:#b91c1c;font-size:11px;padding:2px 8px;letter-spacing:.04em;}
 .cancelled-card-body{padding:18px 16px;text-align:center;}
 .cancelled-card-title{font-size:17px;font-weight:800;color:#b91c1c;}
@@ -1382,7 +1383,7 @@ let ACTIVE_SOURCE_URL = '';
 let ACTIVE_SOURCE_TEAM_ID = '';
 let ACTIVE_EVENT_ID = '';
 let SEASON_OVER = false;
-// The tournament on the dashboard was cancelled (snap.context.event.cancelled).
+// The tournament on the dashboard was cancelled (snap.meta.cancelled).
 let TOURNAMENT_CANCELLED = false;
 // The active tournament exists but its provider hasn't published game times yet (meta.schedulePending).
 // The dashboard renders normally; renderPendingSchedule() fills the parts that need a schedule.
@@ -3594,6 +3595,8 @@ function deriveSeasonCurrent(eventId) {
       key:APP_CONTEXT.eventKey, location:TOURNAMENT.venue.city || '', venue:{ lat:TOURNAMENT.venue.lat, lon:TOURNAMENT.venue.lon }, url:ACTIVE_SOURCE_URL };
     SEASON_DATA.push(matched);
   }
+  // The dashboard's own tournament, even when its row was built here or has no stamp of its own.
+  if (matched && TOURNAMENT_CANCELLED) matched.cancelled = true;
   const today = pacificTodayKey();
   SEASON_DATA.forEach(row => { row.status = seasonRowStatus(row, row === matched && !SEASON_OVER, today); });
 }
@@ -4284,7 +4287,9 @@ function buildScoreboard() {
       const hCls=hIsMe?'me':hIsSis?'sis':'';
       const aCls=aIsMe?'me':aIsSis?'sis':'';
       const hRec=teamRecords[g.hid], aRec=teamRecords[g.aid];
-      const isLive=status==='live', hasSc=!!score;
+      // A game in progress when the tournament was cancelled is no longer live (scores stopped updating).
+      const stopped=TOURNAMENT_CANCELLED&&status==='live';
+      const isLive=status==='live'&&!stopped, hasSc=!!score;
       // Per-team score or record
       const recStr = r => `${r.w}–${r.l}${r.t?`–${r.t}`:''}`;
       const hVal = isLive ? (score?score[0]:'?') : hasSc ? score[0] : (hRec?recStr(hRec):'');
@@ -4306,7 +4311,7 @@ function buildScoreboard() {
         : `<span class="sb-game-field">${sbFieldLabel}</span>`;
       return `<div class="${cardCls}">
   <div class="sb-game-header">
-    <div><span class="sb-game-time">${tm}</span>${isLive?'<span class="tag tlive" style="margin-left:6px">LIVE</span>':''}</div>
+    <div><span class="sb-game-time">${tm}</span>${isLive?'<span class="tag tlive" style="margin-left:6px">LIVE</span>':stopped?'<span class="tag" style="margin-left:6px;background:#fee2e2;color:#b91c1c">NOT FINISHED</span>':''}</div>
     <div>${sbFieldHtml}${streamLinkHtml(g.key,'sb-game-field')}</div>
   </div>
   <div class="sb-game-bottom">
@@ -4721,7 +4726,7 @@ function applySnapshot(snap) {
   SCHEDULE_PENDING = !SEASON_OVER && !!snap.meta?.schedulePending;
   document.body.classList.toggle('schedule-pending', SCHEDULE_PENDING);
   document.body.classList.toggle('season-over', SEASON_OVER);
-  TOURNAMENT_CANCELLED = !SEASON_OVER && snap.context?.event?.cancelled === true;
+  TOURNAMENT_CANCELLED = !SEASON_OVER && snap.meta?.cancelled === true;
   document.body.classList.toggle('tournament-cancelled', TOURNAMENT_CANCELLED);
   const chatSub = document.getElementById('chatSub');
   if (chatSub) chatSub.textContent = SEASON_OVER ? 'Ask me about our season!' : 'Ask me about the tournament!';
@@ -4804,12 +4809,14 @@ function applySeasonCompleteUI(w) {
   const finalRecord = (w?.season || current)
     ? `${wins}–${losses}${ties ? `–${ties}` : ''}`
     : '—';
-  const podiums = SEASON_DATA.filter(t => {
+  // Cancelled tournaments are left out of the tournament count and the finishes alike.
+  const played = SEASON_DATA.filter(t => !t.cancelled);
+  const podiums = played.filter(t => {
     const place = parseInt(t.finish, 10);
     return place >= 1 && place <= 3;
   }).length;
   const podiumGroups = [1,2,3].map(place => {
-    const count = SEASON_DATA.filter(t => parseInt(t.finish, 10) === place).length;
+    const count = played.filter(t => parseInt(t.finish, 10) === place).length;
     return count ? { place, count } : null;
   }).filter(Boolean);
   const setText = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
@@ -4821,7 +4828,7 @@ function applySeasonCompleteUI(w) {
     finishesEl.hidden = !podiumGroups.length;
   }
   setText('seasonFinalRecord', finalRecord);
-  setText('seasonTournamentCount', SEASON_DATA.filter(t => !t.cancelled).length);
+  setText('seasonTournamentCount', played.length);
   setText('seasonPodiumCount', podiums);
   setText('statSeason', finalRecord);
 }

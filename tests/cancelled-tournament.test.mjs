@@ -9,7 +9,7 @@ import { installMemoryBlobStore } from './helpers/blob-store.mjs';
 installMemoryBlobStore();
 process.env.ADMIN_SECRET = 'test-admin-secret';
 
-const { withCancelledRows } = await import('../netlify/functions/lib/context.js');
+const { withCancelledRows, withCancelledMeta } = await import('../netlify/functions/lib/context.js');
 const storage = await import('../netlify/functions/lib/snapshot.js');
 const { buildScheduleContext, buildSeasonScheduleContext } = await import('../netlify/functions/chat.js');
 const adminHandler = (await import('../netlify/functions/admin.js')).default;
@@ -54,6 +54,20 @@ test('chat lists a cancelled tournament as cancelled and gives no projections fo
   assert.doesNotMatch(live, /NOT PUBLISHED YET/);
 });
 
+test('chat keeps a cancelled tournament\'s posted bracket tree but not our next-game outcomes', () => {
+  const bracketSnap = { meta:{ name:'Bracket Bash', providerTeamId:'ours' }, pools:{}, poolOrder:[],
+    brackets:[{ level:'championship', label:'Championship', teams:[], frame:[
+      { gameNo:1, topId:'ours', topName:'Example Stars', botId:'x', botName:'Other Team', topSeed:null, botSeed:null, topGame:null, botGame:null },
+    ] }], bracketGames:{ championship:[] } };
+  const open = buildScheduleContext(bracketSnap);
+  assert.match(open, /BRACKET STRUCTURE/);
+  assert.match(open, /NEXT GAME — WIN\/LOSE OUTCOMES/);
+  const cancelled = buildScheduleContext(withCancelledMeta(bracketSnap, { cancelled:true }));
+  assert.match(cancelled, /BRACKET STRUCTURE/);
+  assert.doesNotMatch(cancelled, /NEXT GAME — WIN\/LOSE OUTCOMES|PROJECTED RUN|SUNDAY OUTLOOK/);
+  assert.equal(withCancelledMeta(bracketSnap, {}), bracketSnap);
+});
+
 test('setEventCancelled flags the tournament, the cron skips it, stored scores stay, and it can be restored', async t => {
   await seedTestSite({ norcalTeamId:MY_ID, astRegion:'South Bay' });
   const season = await storage.readSeason('team', 'season');
@@ -87,7 +101,7 @@ test('setEventCancelled flags the tournament, the cron skips it, stored scores s
   assert.deepEqual(await storage.readResults(eventId, scope), results);
 
   const snap = await (await snapshotHandler(new Request('http://localhost/api/snapshot?team=team&season=season'))).json();
-  assert.equal(snap.context.event.cancelled, true);
+  assert.equal(snap.meta.cancelled, true);
   assert.equal(snap.seasonData.find(row => row.key === 'rained-out').cancelled, true);
   assert.ok(snap.seasonData.filter(row => row.key !== 'rained-out').every(row => !row.cancelled));
 
