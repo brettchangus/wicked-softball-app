@@ -25,6 +25,12 @@ export default async function handler() {
   // small youth-sports deployment benefits more from predictable provider load than parallelism.
   for (const context of contexts) {
     const { eventId, scope, team, event } = context;
+    // A cancelled tournament is over: nothing is rebuilt, refreshed or re-read, so its stored
+    // schedule and scores stay as they were.
+    if (event?.cancelled) {
+      outcomes.push(`${context.teamKey}/${context.seasonKey}: cancelled`);
+      continue;
+    }
     const selection = effectiveSelection(event);
     let structure = await readStructure(eventId, scope);
     // Records run off whatever structure is stored, before setup and the event window can skip

@@ -11,7 +11,7 @@ function client(name, globals={}) {
   const start=source.indexOf(`function ${name}(`);
   assert.ok(start>=0);
   const tail=source.slice(start), end=tail.search(/^}/m)+1;
-  return vm.runInNewContext(`(${tail.slice(0,end)})`,{TournamentProjection,bracketGameData:{},POOL_KEYS:[],SEEDING_RULES:null,projectionSnapshot:null,bracketEntryPool:()=>null,...globals});
+  return vm.runInNewContext(`(${tail.slice(0,end)})`,{TournamentProjection,bracketGameData:{},POOL_KEYS:[],SEEDING_RULES:null,projectionSnapshot:null,bracketEntryPool:()=>null,TOURNAMENT_CANCELLED:false,...globals});
 }
 test('empty placement roots allow the bracket fallback renderer',()=>{
   const render=client('renderPlacementBracket',{document:{getElementById:()=>({innerHTML:'existing'})}});

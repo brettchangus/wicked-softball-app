@@ -138,6 +138,18 @@ export function canonicalSeasonData(seasonData, events) {
   });
 }
 
+// A cancelled tournament is flagged once, on its event record (`cancelled:true`). Season rows are
+// what the public page and chat read, so they are stamped from the events wherever they are served.
+export function withCancelledRows(seasonData, events) {
+  const cancelled = Object.values(events || {}).filter(event => event?.cancelled);
+  if (!cancelled.length) return seasonData;
+  return (seasonData || []).map(row => {
+    const providerRef = row.providerRef || providerRefFromUrl(row.url);
+    return cancelled.some(event => (row.key && event.key === row.key)
+      || (providerRef && event.providerRef === providerRef)) ? { ...row, cancelled:true } : row;
+  });
+}
+
 export function validCalendarDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ''))) return false;
   const date = new Date(value + 'T12:00:00Z');

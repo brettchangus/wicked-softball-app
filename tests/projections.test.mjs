@@ -208,7 +208,7 @@ test('dashboard escapes provider names and the chat formatter shares the same re
   const s = multiPool(), panel = {};
   s.bracketGames = { championship: [{ key: 'b1', gameNo: 1, topId: 'W', botId: 'B2', botName: '<img onerror=bad>', status: 'upcoming' }] };
   vm.runInNewContext(extract(html, 'buildWickedScenarios'), {
-    document: { getElementById: () => panel }, TournamentProjection: projection, projectionSnapshot: s, MY_ID: 'W', MY_NAME: 'W',
+    document: { getElementById: () => panel }, TournamentProjection: projection, projectionSnapshot: s, MY_ID: 'W', MY_NAME: 'W', TOURNAMENT_CANCELLED: false,
     historyEsc: s => String(s).replaceAll('<', '&lt;').replaceAll('>', '&gt;'),
   })();
   assert.ok(panel.innerHTML.includes('&lt;img'));

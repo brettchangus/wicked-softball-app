@@ -15,7 +15,7 @@ import { verifyArchiveBundle } from './lib/archive.js';
 import { withSeedingRules } from './lib/seeding.js';
 import { applyTeamDisplay, editedTeamLabels, registeredTeamLabels, withRecentResultNames } from './lib/opponents.js';
 import { loadHistoryTeamLabels, loadTeamDisplay } from './lib/team-display.js';
-import { seasonIsComplete } from './lib/context.js';
+import { seasonIsComplete, withCancelledRows } from './lib/context.js';
 import { MY_ID } from './lib/tournament.js';
 
 const MODEL = 'claude-haiku-4-5';
@@ -115,7 +115,10 @@ export function buildScheduleContext(snap, team = {}) {
   if (m.division) lines.push(`Division: ${m.division}`);
   if (m.sourceUrl) lines.push(`Tournament page: ${m.sourceUrl}`);
   lines.push(`Our team is "⟦TEAM⟧"${team.subtitle ? ` (${team.subtitle})` : ''}.`);
-  if (m.schedulePending) {
+  if (m.cancelled) {
+    lines.push('TOURNAMENT STATUS: CANCELLED. No more games will be played in this tournament. Scores listed below are games played before it was cancelled; every other listed game will not be played.');
+  }
+  if (m.schedulePending && !m.cancelled) {
     // Before the provider publishes, there are no games, fields, opponents, or pools to report.
     lines.push('SCHEDULE STATUS: NOT PUBLISHED YET. Game times, fields, opponents, pools, and brackets are not available; the dashboard updates automatically once the tournament posts them.');
   }
@@ -194,6 +197,9 @@ export function buildScheduleContext(snap, team = {}) {
     }
   }
 
+  // Nothing is projected for a cancelled tournament: its remaining games will not be played.
+  if (m.cancelled) return lines.join('\n');
+
   const frameCtx = buildBracketFrameContext(snap);
   if (frameCtx) { lines.push(''); lines.push(frameCtx); }
 
@@ -213,7 +219,8 @@ export function buildSeasonScheduleContext(seasonData = [], { currentKey = null,
   const lines = ['=== SEASON TOURNAMENT SCHEDULE ==='];
   for (const row of rows) {
     const start = row.startDate || null, end = row.endDate || row.startDate || null;
-    const status = row.key && row.key === currentKey ? 'CURRENT TOURNAMENT'
+    const status = row.cancelled ? (row.key && row.key === currentKey ? 'CURRENT TOURNAMENT, CANCELLED' : 'cancelled')
+      : row.key && row.key === currentKey ? 'CURRENT TOURNAMENT'
       : today && end && end < today ? 'completed'
       : today && start && start > today ? 'upcoming'
       : today && start && end ? 'in progress' : null;
@@ -298,7 +305,7 @@ export function buildSeasonHistoryContext(snap, config = {}) {
 
   for (const row of seasonRows) {
     const id = seasonRowEventId(row);
-    if (id) eventMeta.set(String(id), { id:String(id), name:row.name, dates:row.dates, location:row.location, finish:row.finish || null });
+    if (id) eventMeta.set(String(id), { id:String(id), name:row.name, dates:row.dates, location:row.location, finish:row.finish || null, cancelled:!!row.cancelled });
   }
   for (const t of knownTourneys) {
     const id = String(t.id || '');
@@ -370,7 +377,7 @@ export function buildSeasonHistoryContext(snap, config = {}) {
   ];
   for (const id of orderedIds) {
     const t = eventMeta.get(id); if (!t) continue;
-    const bits = [t.dates, t.location, t.record ? `⟦TEAM⟧ record ${t.record}` : null, t.finish ? `finish ${placeText(t.finish) || t.finish}` : null];
+    const bits = [t.dates, t.location, t.cancelled ? 'cancelled' : null, t.record ? `⟦TEAM⟧ record ${t.record}` : null, t.finish ? `finish ${placeText(t.finish) || t.finish}` : null];
     if (t.pf != null && t.pa != null) bits.push(`runs ${t.pf} for / ${t.pa} against`);
     lines.push(`  • ${t.name || 'Tournament'} — ${bits.filter(Boolean).join('; ')}`);
   }
@@ -677,6 +684,7 @@ Guidelines:
 - You MAY answer likely-opponent / seeding / bracket-path questions using the PROJECTED BRACKETS block. Frame it as an estimate based on current standings that can change as remaining pool games are played; the higher seed is the "most likely" team to fill a slot. Prefer actual results (BRACKET RESULTS) over projections when both exist.
 - When the BRACKET STRUCTURE block is present, the bracket is already posted (real teams placed) — use it (NOT projections) for "who do we play if we beat/lose to X", "where do we go if we win", and "what's our path" questions. Each game lists its two slots and where the winner and loser advance ("winner → G9, loser → G12"); follow those feeds to name the next opponent. For ⟦TEAM⟧'s immediate next game, the ⟦TEAM_UP⟧ NEXT GAME — WIN/LOSE OUTCOMES block already states both outcomes (next opponent or final place) — read it back verbatim; do not recompute it. For "and what if we win that game too / what if we keep winning / how far can we go" follow-ups, the ⟦TEAM_UP⟧ PROJECTED RUN block lists the whole winners' path step by step — read it back; do not trace the tree yourself. For any OTHER branch (e.g. "what if we LOSE then win the next one", or a non-⟦TEAM⟧ team's path), trace the BRACKET STRUCTURE feeds. A slot like "Winner of G3" means that game hasn't finished yet, so the opponent is still TBD — say so.
 - For highest possible finish, bracket eligibility, or what-needs-to-happen questions, use the ⟦TEAM_UP⟧ SUNDAY OUTLOOK block. Read its computed ceiling and path; do not recompute standings or bracket math. A conditional ceiling depends on unresolved tiebreaks or unverified rules and is NOT a confirmed achievable finish. Listed results are one example path, not individually necessary results. If the ceiling is not established, explain the supplied reason. Never infer Gold/Silver or overall numbered placement from game numbers. A highest possible finish is not a likely finish. Do not override this block with projected seeding or higher-seed predictions.
+- If the live context says TOURNAMENT STATUS: CANCELLED, say the tournament was cancelled. Report only games that have scores; never present its other games as upcoming or give projections for it.
 - If the live context says SCHEDULE STATUS: NOT PUBLISHED YET, say the schedule hasn't been posted and share what IS known (dates, location, division, registered teams, rules). Never guess game times, fields, opponents, or pools.
 - Use the SEASON TOURNAMENT SCHEDULE for questions about other tournaments this season (what's next, when/where a tournament is).
 - All times are Pacific (the tournament's local time). Today's date is given in the live context.
@@ -752,7 +760,7 @@ export default async function handler(req) {
     const servedEvents = archive?.events || season.events || {};
     let snap = archivedSnapshot || mergeSnapshot(structure, results, overrides);
     const today = new Date().toLocaleDateString('en-CA', { timeZone:'America/Los_Angeles' });
-    const seasonSchedule = buildSeasonScheduleContext(season.seasonData, { currentKey:context.eventKey, today });
+    const seasonSchedule = buildSeasonScheduleContext(withCancelledRows(season.seasonData, season.events), { currentKey:context.eventKey, today });
     if (!snap && !seasonIsComplete(season)) {
       // No active tournament yet (or its setup hasn't run): the season schedule is all there is.
       if (!seasonSchedule) return json({ error: "There's no tournament schedule for this team yet — check back once one is added." }, 503);
@@ -760,6 +768,7 @@ export default async function handler(req) {
     }
     if (!snap) return json({ error: "The schedule isn't loaded yet — check back once games are posted." }, 503);
     snap = withSeedingRules(snap, archivedEvent || event);
+    if (event?.cancelled) snap = { ...snap, meta:{ ...snap.meta, cancelled:true } };
     // Same opponent names the dashboard shows (an admin's name/coach edits) — in the games and in
     // a roster's registered-team list, which has no ids for applyTeamDisplay to rewrite.
     const directoryEntries = await readDirectoryEntries();
@@ -803,7 +812,7 @@ export default async function handler(req) {
     const seasonComplete = seasonIsComplete(season);
     const rulesText = await getRulesText(rulesCacheKey, rulesUrl, anthropic, seasonComplete);
     const historyConfig = {
-      seasonData:servedSeason.seasonData || [],
+      seasonData:withCancelledRows(servedSeason.seasonData || [], season.events),
       seasonFinalStats:servedFinalStats || null,
       events:Object.fromEntries(Object.values(servedEvents)
         .filter(e => e.providerRef).map(e => [e.providerRef, e.config || {}])),

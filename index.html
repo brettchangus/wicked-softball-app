@@ -217,6 +217,17 @@ body.schedule-pending .sb-toggle-wrap, body.schedule-pending #poolTabs, body.sch
 .context-bar select{max-width:190px;border:1px solid var(--border);border-radius:7px;background:var(--card);color:var(--text);padding:6px 26px 6px 8px;font:600 12px/1 system-ui,-apple-system,Segoe UI,sans-serif;}
 .context-bar[hidden]{display:none;}
 @media(max-width:560px){.context-bar{justify-content:stretch}.context-bar label{flex:1}.context-bar select{display:block;width:100%;max-width:none;margin-top:3px}}
+/* The active tournament was cancelled: no upcoming games or countdown, scores so far stay. */
+#tourneyCancelled,#cancelledCard{display:none;}
+body.tournament-cancelled #tourneyCancelled{display:inline-flex;}
+body.tournament-cancelled #cancelledCard{display:block;}
+body.tournament-cancelled #nextGameCard,
+body.tournament-cancelled #firstPitch{display:none!important;}
+.tourney-cancelled-chip{margin-left:8px;vertical-align:middle;background:#fee2e2;color:#b91c1c;font-size:11px;padding:2px 8px;letter-spacing:.04em;}
+.cancelled-card-body{padding:18px 16px;text-align:center;}
+.cancelled-card-title{font-size:17px;font-weight:800;color:#b91c1c;}
+.cancelled-card-note{margin-top:6px;font-size:13px;line-height:1.5;color:var(--muted);}
+.chip-cancelled{background:#fee2e2;color:#b91c1c;}
 body.season-over #tourneyLiveContent{display:none;}
 body.season-over #seasonCompleteContent{display:block;}
 body.season-over #nextGameCard,
@@ -492,7 +503,7 @@ a.t-row:hover{background:var(--border);border-radius:6px;}
 .tdot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
 .tdot.now{background:var(--red);box-shadow:0 0 0 3px rgba(196,18,48,.2);}
 .tdot.fut{background:#d1d5db;}.tdot.done{background:#34d399;}
-.tdot.neutral{border:2px solid #9ca3af;}
+.tdot.neutral{border:2px solid #9ca3af;}.tdot.cancelled{background:#f87171;}
 .t-name{font-size:13px;font-weight:500;}.t-name.now{color:var(--red);font-weight:700;}
 .t-loc{font-size:11px;color:var(--muted);margin-top:1px;}
 .t-dates{margin-left:auto;font-size:12px;color:var(--muted);text-align:right;white-space:nowrap;}
@@ -1057,7 +1068,7 @@ a.t-row:hover{background:var(--border);border-radius:6px;}
       <button class="card-refresh" id="hdrRefresh" aria-label="Refresh page" title="Refresh" onclick="this.classList.add('spinning');setTimeout(()=>location.reload(),350)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
       </button>
-      <a class="tourney-card-name" id="tourneyName" href="#" target="blank" rel="noopener"></a>
+      <a class="tourney-card-name" id="tourneyName" href="#" target="blank" rel="noopener"></a><span class="chip tourney-cancelled-chip" id="tourneyCancelled">CANCELLED</span>
       <div class="tourney-card-meta">
         <span id="tourneyDates"></span>
         <span class="tourney-card-sep" id="tourneyLocSep" style="display:none">·</span>
@@ -1082,6 +1093,14 @@ a.t-row:hover{background:var(--border);border-radius:6px;}
         <div class="season-complete-stat"><div class="season-complete-val" id="seasonTournamentCount">—</div><div class="season-complete-lbl">Tournaments</div></div>
         <div class="season-complete-stat"><div class="season-complete-val" id="seasonPodiumCount">—</div><div class="season-complete-lbl">Podium Finishes</div></div>
       </div>
+    </div>
+  </div>
+
+  <!-- Shown in place of the Upcoming Games card when the active tournament was cancelled. -->
+  <div class="span2 card" id="cancelledCard">
+    <div class="cancelled-card-body">
+      <div class="cancelled-card-title">Tournament cancelled</div>
+      <div class="cancelled-card-note" id="cancelledCardNote"></div>
     </div>
   </div>
 
@@ -1363,6 +1382,8 @@ let ACTIVE_SOURCE_URL = '';
 let ACTIVE_SOURCE_TEAM_ID = '';
 let ACTIVE_EVENT_ID = '';
 let SEASON_OVER = false;
+// The tournament on the dashboard was cancelled (snap.context.event.cancelled).
+let TOURNAMENT_CANCELLED = false;
 // The active tournament exists but its provider hasn't published game times yet (meta.schedulePending).
 // The dashboard renders normally; renderPendingSchedule() fills the parts that need a schedule.
 let SCHEDULE_PENDING = false;
@@ -2229,6 +2250,13 @@ function updateCountdown() {
   let scoutTargets=[], laterPages=[], earlierPages=[], firstKey=null;
   try {
   if (SEASON_OVER) return;
+  if (TOURNAMENT_CANCELLED) {
+    // No upcoming games: #cancelledCard stands in for this card (hidden by body.tournament-cancelled).
+    document.getElementById('cancelledCardNote').textContent = SCHEDULE_PENDING
+      ? 'No games will be played.'
+      : 'No more games will be played. Scores from any games already played are still shown below.';
+    return;
+  }
   if (SCHEDULE_PENDING) {
     // No games yet: our team vs an opponent TBD on the first tournament day, at the tournament's
     // location, with that day's forecast once it's in range.
@@ -3353,6 +3381,10 @@ function buildWickedScenarios() {
     el.textContent = 'Projection tools could not load. Refresh to try again.';
     return;
   }
+  if (TOURNAMENT_CANCELLED) {
+    el.innerHTML = '<div class="pending-msg"><div><b>Tournament cancelled.</b> There is no Sunday outlook.</div></div>';
+    return;
+  }
   const result = TournamentProjection.analyze(projectionSnapshot, { myId: MY_ID });
   // Keep the opening message aspirational; once play starts, retain any projection limits.
   const games = [...Object.values(projectionSnapshot?.results || {}),
@@ -3538,6 +3570,8 @@ function pacificTodayKey() {
   return `${value('year')}-${value('month')}-${value('day')}`;
 }
 function seasonRowStatus(row, active, today = pacificTodayKey()) {
+  // A cancelled tournament is over, whatever its dates and even while it is the active one.
+  if (row.cancelled) return 'cancelled';
   if (active) return 'now';
   if (SEASON_OVER) return 'done';
   const dates = seasonCalendarDates(row);
@@ -3607,9 +3641,14 @@ function buildSeason() {
     ? row : seasonCalendarDates(row));
   document.getElementById('seasonDiv').innerHTML=rows.map(t=>{
     const eventId=seasonEventId(t);
-    const chip=t.finish?`<span class="chip" style="margin-left:6px;background:#dcfce7;color:#15803d">${trophyIcon(t.finish)} ${historyEsc(t.finish)} Place</span>`:t.qualifier?'<span class="chip chip-q" style="margin-left:6px">QUALIFIER</span>':'';
+    const cancelled=t.status==='cancelled';
+    const chip=cancelled?'<span class="chip chip-cancelled" style="margin-left:6px">CANCELLED</span>':t.finish?`<span class="chip" style="margin-left:6px;background:#dcfce7;color:#15803d">${trophyIcon(t.finish)} ${historyEsc(t.finish)} Place</span>`:t.qualifier?'<span class="chip chip-q" style="margin-left:6px">QUALIFIER</span>':'';
     const archiveEntry=SEASON_ARCHIVE_EVENTS[eventId];
-    const canReview=t.status==='done'&&(SEASON_ARCHIVE_FILES[eventId]||archiveEntry?.eventKey);
+    // A cancelled tournament opens its saved schedule and scores like a finished one, unless it is
+    // the one already on the dashboard or its schedule was never published (nothing to show).
+    const canReview=cancelled
+      ? !!archiveEntry?.eventKey&&!archiveEntry.schedulePending&&(SEASON_OVER||archiveEntry.eventKey!==APP_CONTEXT.eventKey)
+      : t.status==='done'&&(SEASON_ARCHIVE_FILES[eventId]||archiveEntry?.eventKey);
     const inner=`<div class="tdot ${t.status}"></div><div><div class="t-name${t.status==='now'?' now':''}">${historyEsc(t.name)}${chip}</div><div class="t-loc">${historyEsc(t.location)}</div></div><div class="t-dates">${historyEsc(t.dates)}</div>${canReview?'<span class="t-row-arrow" aria-hidden="true">›</span>':''}`;
     if(canReview) return `<button type="button" class="t-row t-row-btn" onclick="showTournamentHistory(${jsArg(eventId)})" aria-label="View completed schedule and standings for ${historyEsc(t.name)}">${inner}</button>`;
     return t.url
@@ -3947,7 +3986,7 @@ function renderTournamentHistory(snap,row,eventId) {
   document.getElementById('historyMeta').textContent=[row?.dates||formatTourneyDates(snap.meta?.dates),row?.location||snap.meta?.venue?.city].filter(Boolean).join(' · ');
   document.getElementById('historyBody').innerHTML=`
     <div class="history-summary">
-      <span class="chip chip-now">Complete</span>
+      ${row?.cancelled?'<span class="chip chip-cancelled">Cancelled</span>':'<span class="chip chip-now">Complete</span>'}
       <span class="chip" style="background:#fff;color:var(--text);border:1px solid var(--border)">${historyEsc(APP_CONTEXT.teamShortName||APP_CONTEXT.teamName||'Team')} ${w}–${l}${t?`–${t}`:''}</span>
       ${finish?`<span class="chip" style="background:#dcfce7;color:#15803d">${trophyIcon(finish)} ${historyEsc(finish)} Place</span>`:''}
       ${finish&&row?.url?`<a class="history-result-link" href="${historyEsc(row.url)}" target="_blank" rel="noopener" aria-label="Open ${historyEsc(row.name||'tournament')} tournament page" title="Open tournament page">🌐</a>`:''}
@@ -4682,6 +4721,8 @@ function applySnapshot(snap) {
   SCHEDULE_PENDING = !SEASON_OVER && !!snap.meta?.schedulePending;
   document.body.classList.toggle('schedule-pending', SCHEDULE_PENDING);
   document.body.classList.toggle('season-over', SEASON_OVER);
+  TOURNAMENT_CANCELLED = !SEASON_OVER && snap.context?.event?.cancelled === true;
+  document.body.classList.toggle('tournament-cancelled', TOURNAMENT_CANCELLED);
   const chatSub = document.getElementById('chatSub');
   if (chatSub) chatSub.textContent = SEASON_OVER ? 'Ask me about our season!' : 'Ask me about the tournament!';
   TOURNAMENT.rulesUrl = c.rulesUrl != null ? c.rulesUrl : (m.rulesUrl || '');
@@ -4780,7 +4821,7 @@ function applySeasonCompleteUI(w) {
     finishesEl.hidden = !podiumGroups.length;
   }
   setText('seasonFinalRecord', finalRecord);
-  setText('seasonTournamentCount', SEASON_DATA.length);
+  setText('seasonTournamentCount', SEASON_DATA.filter(t => !t.cancelled).length);
   setText('seasonPodiumCount', podiums);
   setText('statSeason', finalRecord);
 }
@@ -4968,10 +5009,13 @@ function renderPendingSchedule(snap) {
   const info = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>';
   const when = formatTourneyDates(meta.dates);
   const sb = document.getElementById('sbPendingNote');
-  if (sb) sb.innerHTML = `<div class="pending-msg">${info}<div><b>Schedule not published yet.</b> Game times, fields, and pools${when ? ` for ${historyEsc(when)}` : ''} will appear here automatically once ${meta.provider === 'norcal' ? 'NorCal' : 'the tournament'} posts them.</div></div>`;
+  if (sb) sb.innerHTML = TOURNAMENT_CANCELLED
+    ? `<div class="pending-msg">${info}<div><b>Tournament cancelled.</b> No schedule was published.</div></div>`
+    : `<div class="pending-msg">${info}<div><b>Schedule not published yet.</b> Game times, fields, and pools${when ? ` for ${historyEsc(when)}` : ''} will appear here automatically once ${meta.provider === 'norcal' ? 'NorCal' : 'the tournament'} posts them.</div></div>`;
   const standings = document.getElementById('standingsPendingNote');
   if (standings) standings.innerHTML = meta.ast?.teams?.length
     ? comingSoonTeamsHtml(meta, snap.context?.team || {})
+    : TOURNAMENT_CANCELLED ? `<div class="pending-msg">${info}<div><b>Tournament cancelled.</b> No pools were set.</div></div>`
     : `<div class="pending-msg">${info}<div><b>Pools aren't set yet.</b> Tournament record: 0–0. Standings will appear once the schedule is published.</div></div>`;
 }
 
@@ -5416,9 +5460,12 @@ const QUOTES = [
   function suggestions(){
     const team = teamLabel();
     if (SEASON_OVER) {
-      const last = [...SEASON_DATA].reverse().find(t => t.name)?.name;
+      const last = [...SEASON_DATA].reverse().find(t => t.name && !t.cancelled)?.name;
       return [`What was ${team}'s final season record?`, 'How did we finish at each tournament?',
         last ? `Who did we play at ${last}?` : 'Who did we play this season?'];
+    }
+    if (TOURNAMENT_CANCELLED) {
+      return ["What's our next tournament?", `What is ${team}'s season record?`, 'How did we finish at each tournament?'];
     }
     if (SCHEDULE_PENDING) {
       return [`When and where is ${TOURNAMENT.name || 'the tournament'}?`, "What's our next tournament?",
@@ -5463,6 +5510,8 @@ const QUOTES = [
         started = true;
         addMsg('bot', SEASON_OVER
           ? "Hi! I'm the Golden Dumpling 🥟 The season is complete, but I remember our tournaments and games. Ask me who we played, how we finished, or about our final record."
+          : TOURNAMENT_CANCELLED
+          ? `Hi! I'm the Golden Dumpling 🥟 ${TOURNAMENT.name || 'This tournament'} was cancelled, but ask me about the rest of ${teamLabel()}'s season or the games already played.`
           : SCHEDULE_PENDING
           ? `Hi! I'm the Golden Dumpling 🥟 The ${TOURNAMENT.name || 'tournament'} schedule isn't posted yet, but ask me about the dates, location, registered teams, rules, or the rest of ${teamLabel()}'s season.`
           : `Hi! I'm the Golden Dumpling 🥟 Ask me about the tournament schedule or rules — like when ${teamLabel()} plays next, who's in our pool, or how the brackets work.`);

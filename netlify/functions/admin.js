@@ -552,6 +552,17 @@ export default async function handler(req) {
         return await done(scope, { deleted:event.key, deletedActive:deletingActive, season });
       }
 
+      // ---- Mark a tournament cancelled (or restore it) ----
+      // A cancelled tournament is treated as one that has ended: the score check skips it, its
+      // stored schedule and scores are kept, and it stays the active tournament if it was.
+      case 'setEventCancelled': {
+        if (!event) return json({ error:'unknown event — save it first' }, 404);
+        if (body.cancelled === false) { delete event.cancelled; delete event.cancelledAt; }
+        else if (!event.cancelled) { event.cancelled = true; event.cancelledAt = new Date().toISOString(); }
+        await writeSeason(season);
+        return await done(scope, { eventKey:event.key, cancelled:!!event.cancelled, season });
+      }
+
       case 'completeSeason':
       case 'archiveSeason': // v2 admin compatibility
         if (seasonIsComplete(season)) {

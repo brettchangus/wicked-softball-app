@@ -5,7 +5,7 @@ import {
   readStructure, readResults, readOverrides, readRev, readSeasonArchive, readScopedArchive,
   resolveContext, contextInputFromRequest, mergeSnapshot, readCatalog, readGameChangerRecords, readDirectoryEntries,
 } from './lib/snapshot.js';
-import { ordinalSuffix, publicCatalog, seasonIsComplete } from './lib/context.js';
+import { ordinalSuffix, publicCatalog, seasonIsComplete, withCancelledRows } from './lib/context.js';
 import { verifyArchiveBundle } from './lib/archive.js';
 import { withSeedingRules } from './lib/seeding.js';
 import { effectiveRoster } from './lib/minigame.js';
@@ -184,18 +184,22 @@ export default async function handler(req) {
     ...await loadHistoryTeamLabels(context, servedEvents, season.events, (key, item, i) => eventSnapshots[i], { directoryEntries }),
   };
   snap.wicked = withRecentResultNames(snap.wicked, labelsByEvent);
-  snap.seasonData = servedSeason.seasonData?.length ? servedSeason.seasonData : null;
+  snap.seasonData = servedSeason.seasonData?.length ? withCancelledRows(servedSeason.seasonData, season.events) : null;
   snap.seasonFinishes = Object.fromEntries(
     Object.values(servedEvents)
       .map(e => [e.providerRef, e.config?.knownPlacement?.place])
       .filter(([, place]) => place)
       .map(([id, place]) => [id, ordinalPlace(place)]),
   );
+  // Events with no published schedule saved (a cancelled one has nothing to open).
+  const unpublished = new Set(Object.keys(servedEvents).filter((key, i) =>
+    !eventSnapshots[i] || eventSnapshots[i].meta?.schedulePending));
   snap.archiveEvents = Object.fromEntries(Object.values(servedEvents)
     .filter(e => e.providerRef)
     .map(e => [e.providerRef, {
       eventKey:e.key, name:e.name, snapshotPath:e.snapshotPath || null,
       archived:seasonIsComplete(season),
+      ...(unpublished.has(e.key) ? { schedulePending:true } : {}),
     }]));
   snap.context = {
     team:{
@@ -205,7 +209,7 @@ export default async function handler(req) {
       sisterTeamId:servedTeam.sisterTeamId || null,
     },
     season:{ key:servedSeason.key, name:servedSeason.name, status:season.status, archiveVersion:season.archiveVersion || null },
-    event:{ key:event.key, name:event.name, providerRef:event.providerRef },
+    event:{ key:event.key, name:event.name, providerRef:event.providerRef, ...(event.cancelled ? { cancelled:true } : {}) },
   };
   snap.catalog = publicCatalog(catalog);
   // Homerun Derby roster for this team + season — from the LIVE season record (not an archive

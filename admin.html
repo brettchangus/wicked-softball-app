@@ -40,6 +40,7 @@
   .game .gh .mut { color:var(--mut); font-size:12px; }
   .badge { font-size:10px; background:var(--warn); color:#000; border-radius:6px; padding:2px 6px; font-weight:700; }
   .badge.active-tournament { background:var(--ok); margin-left:8px; }
+  .badge.cancelled-tournament { background:var(--danger); color:#fff; margin-left:8px; }
   #activeContext { color:var(--txt); font-size:13px; font-weight:700; }
   .filter { margin-bottom:12px; }
   .seasonrow { border:1px solid var(--line); border-radius:10px; padding:10px; margin-bottom:8px; }
@@ -450,6 +451,7 @@
 
     <div class="row" style="margin-top:16px">
       <button class="danger hide" id="tdDelete">Delete tournament</button>
+      <button class="sec hide" id="tdCancelTournament">Mark as cancelled</button>
       <button id="tdSave" style="margin-left:auto">Save</button>
       <button class="sec" id="tdSaveActive">Save &amp; Set Active</button>
       <button class="ghost" id="tdCancel">Cancel</button>
@@ -1509,7 +1511,7 @@ function renderSeason() {
     return `<div class="seasonrow" data-i="${i}">
       <div class="season-summary">
         <div class="details">
-          <div><b>${esc(t.name || 'Unnamed tournament')}</b>${active ? '<span class="badge active-tournament">ACTIVE TOURNAMENT</span>' : ''}</div>
+          <div><b>${esc(t.name || 'Unnamed tournament')}</b>${active ? '<span class="badge active-tournament">ACTIVE TOURNAMENT</span>' : ''}${tdEventForRow(t)?.cancelled ? '<span class="badge cancelled-tournament">CANCELLED</span>' : ''}</div>
           <div>${esc(t.dates || 'Dates not set')} · ${esc(t.location || 'Location not set')}</div>
           <div>${urlHtml}</div>
         </div>
@@ -1693,6 +1695,8 @@ function openTdEditor(row = null) {
   $('#tdDetectedInfo').hidden = true;
   $('#tdDetectionFields').classList.add('hide');
   $('#tdDelete').classList.toggle('hide', !event);
+  $('#tdCancelTournament').classList.toggle('hide', !event);
+  $('#tdCancelTournament').textContent = event?.cancelled ? 'Restore tournament' : 'Mark as cancelled';
   $('#tdSaveActive').disabled = seasonIsComplete();
   $('#tdModalBg').classList.add('show');
   if (event && TD_ORIGINAL_URL) tdLoadPickers(event);
@@ -1987,6 +1991,18 @@ $('#tdDelete').onclick = async () => {
   const eventKey = TD_EXISTING_EVENT.key;
   const deleted = await run(async () => { const result = rememberSeason(await api('deleteEvent', { eventKey })); CTX.eventKey = null; return result; }, 'Tournament deleted');
   if (deleted) closeTdEditor();
+};
+// Cancelled = treated as ended: the score check stops, stored scores stay, the row is labeled.
+$('#tdCancelTournament').onclick = async () => {
+  if (!TD_EXISTING_EVENT) return;
+  const { key:eventKey, name } = TD_EXISTING_EVENT, restoring = !!TD_EXISTING_EVENT.cancelled;
+  const ok = restoring
+    ? await confirmAction('Restore tournament', `Remove the cancelled status from "${name}"? Score checks resume if it is the active tournament of the active season.`, 'Restore')
+    : await confirmAction('Mark as cancelled', `Mark "${name}" as cancelled? It is shown as cancelled and treated as over: score checks stop and any scores already recorded are kept. Unsaved changes in this editor are discarded.`, 'Mark as cancelled', true);
+  if (!ok) return;
+  const saved = await run(async () => { return rememberSeason(await api('setEventCancelled', { eventKey, cancelled:!restoring })); },
+    restoring ? 'Tournament restored' : 'Tournament marked as cancelled');
+  if (saved) closeTdEditor();
 };
 
 // ---------- ops ----------
