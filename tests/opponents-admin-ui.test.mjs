@@ -84,3 +84,23 @@ test('confirm dialogs cover an open editor, trap focus, cancel on Escape and res
   assert.equal(bg.listeners.size, 0);
   assert.equal(document.activeElement, opener);
 });
+
+test('opponent records use fresh admin state even when the public snapshot is stale or unavailable', () => {
+  const source = fs.readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
+  const renderer = source.slice(source.indexOf('function renderOpponents() {'),
+    source.indexOf("$('#oppTeams').addEventListener('click', event =>"));
+  for (const snapshot of [null, { config:{ gameChangerRecords:{ opponent:{ win:1, loss:9, tie:0 } } } }]) {
+    for (const records of [{ opponent:{ win:7, loss:2, tie:1 } }, {}]) {
+      const elements = new Map();
+      const $ = id => { if (!elements.has(id)) elements.set(id, {}); return elements.get(id); };
+      vm.runInNewContext(renderer + '\nrenderOpponents();', {
+        $, STATE:{ config:{ gameChangerRecords:records } }, SNAP:snapshot,
+        cfg:() => ({}), gcLinks:() => ({ opponent:'https://web.gc.com/teams/new-profile' }),
+        opponents:() => [{ teamId:'opponent', name:'Opponent' }],
+        gcReview:() => null, window:{}, esc:String,
+      });
+      assert.ok($('#oppTeams').innerHTML.includes('Record: ' + (records.opponent ? '7–2–1' : '—')));
+      assert.ok(!$('#oppTeams').innerHTML.includes('1–9'));
+    }
+  }
+});

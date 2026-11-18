@@ -32,7 +32,7 @@ import {
 import { gameChangerOpponents, resolvedGameChangerLinks } from './lib/gamechanger.js';
 import { loadDirectoryMatches, directorySelection, rememberDirectoryLink, deleteDirectoryTeam, seedTeamDirectory, normalizeDirectoryEntry, directoryIdentity, directoryPeriod, invalidateDirectoryContexts } from './lib/team-directory.js';
 import { searchGameChangerTeams } from './lib/gamechanger-search.js';
-import { refreshGameChangerRecords, locationsForGameChangerLinks, namesForGameChangerLinks, linkedGameChangerRecordUrls } from './lib/gamechanger-records.js';
+import { refreshGameChangerRecords, recordsForGameChangerLinks, locationsForGameChangerLinks, namesForGameChangerLinks, linkedGameChangerRecordUrls } from './lib/gamechanger-records.js';
 import { scoutingState, scoutingAction, setScoutingIdentity } from './lib/scouting-reports.ts';
 import {
   normalizeOpponentFields, OPPONENT_LEVELS, opponentOverrides, opponentRows, opponentSearchInput, providerTeamLocations, teamDisplayMap,
@@ -162,6 +162,7 @@ export default async function handler(req) {
           // Compatibility shape used by the existing admin form while its controls migrate.
           config:{
             ...(season.teamConfig || {}),
+            gameChangerRecords:recordsForGameChangerLinks(gameChangerLinks, gameChangerProfiles),
             seasonData:season.seasonData || [],
             seasonOver:seasonIsComplete(season),
             seasonFinalStats:season.finalStats || null,
@@ -233,6 +234,15 @@ export default async function handler(req) {
             config.opponents = { ...(config.opponents || {}), [teamId]:current };
           }
         });
+        if (event) {
+          const structure = await readStructure(eventId, scope);
+          const directory = await loadDirectoryMatches(context, structure);
+          if (prior?.profiles?.[directory.period] !== entry.profiles?.[directory.period]) {
+            const teamIds = Object.keys(directory.links).filter(id => directory.matches[id]?.entryId === entry.id);
+            if (teamIds.length) await refreshGameChangerRecords(scope, await linkedGameChangerRecordUrls(context, structure),
+              { teamIds, updateLocation:true }).catch(() => {});
+          }
+        }
         await invalidateDirectoryContexts();
         return json({ ok:true, entry });
       }
@@ -265,6 +275,8 @@ export default async function handler(req) {
         await updateEventConfig(context, config => {
           config.directoryMatches = { ...(config.directoryMatches || {}), [teamId]:{ entryId:entry?.id || null } };
         });
+        if (entry) await refreshGameChangerRecords(scope, await linkedGameChangerRecordUrls(context, structure),
+          { teamIds:[teamId], updateLocation:true }).catch(() => {});
         await invalidateDirectoryContexts();
         return await done(scope, { entry, teamId });
       }

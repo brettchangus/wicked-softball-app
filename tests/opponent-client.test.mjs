@@ -68,6 +68,7 @@ test('admin record refresh displays returned records even after a stale snapshot
   const end = source.indexOf('\n});', start) + 4;
   assert.ok(start >= 0 && end > start);
   const snap = { config:{ gameChangerRecords:{ opp:{ win:1, loss:1, tie:0 } } } };
+  const state = { config:{ gameChangerRecords:{} } };
   let click, displayed;
   vm.runInNewContext(source.slice(start, end), {
     $:() => ({ addEventListener:(_event, handler) => { click = handler; } }),
@@ -78,8 +79,8 @@ test('admin record refresh displays returned records even after a stale snapshot
       return { records:{ opp:{ win:2, loss:1, tie:0 } }, checked:1, changed:1, failed:0 };
     },
     run:async (request, message) => { const result = await request(); message(result); return result; },
-    SNAP:snap,
-    renderOpponents:() => { displayed = snap.config.gameChangerRecords.opp; },
+    SNAP:snap, STATE:state,
+    renderOpponents:() => { displayed = state.config.gameChangerRecords.opp; },
   });
   await click();
   assert.deepEqual(displayed, { win:2, loss:1, tie:0 });

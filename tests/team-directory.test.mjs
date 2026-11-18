@@ -210,7 +210,12 @@ test('seeded and newly remembered teams inherit the selected playing-up age', as
   assert.equal((await readDirectoryEntries()).find(row => row.profiles['2026-fall'].endsWith('/stars14')).age, 14);
 });
 
-test('admin can create a separate directory team from a wrong match, unmatch, and edit profiles', async () => {
+test('admin can create a separate directory team from a wrong match, unmatch, and edit profiles', async t => {
+  t.mock.method(globalThis, 'fetch', async url => {
+    assert.match(String(url), /^https:\/\/api\.team-manager\.gc\.com\/public\/teams\//);
+    const id = new URL(url).pathname.split('/').at(-1);
+    return Response.json({ id, team_season:{ record:{ win:id === 'separate' ? 7 : 4, loss:2, tie:0 } } });
+  });
   const { catalog } = await seedFixture();
   await seedTeamDirectory(catalog);
   const post = async body => {
@@ -228,11 +233,16 @@ test('admin can create a separate directory team from a wrong match, unmatch, an
   const state = await post({ action:'getState' });
   assert.equal(state.body.config.events['tm-current'].gameChangerTeams['ohana-id'], 'https://web.gc.com/teams/separate');
   assert.equal(state.body.directoryMatches['ohana-id'].basis, 'confirmed');
+  assert.deepEqual(state.body.config.gameChangerRecords['ohana-id'], { win:7, loss:2, tie:0 });
   const snap = await (await snapshot(new Request('http://localhost/api/snapshot?team=ours&season=fall-2026'))).json();
   assert.equal(snap.config.gameChangerTeams['ohana-id'], 'https://web.gc.com/teams/separate');
   assert.equal((await post({ action:'matchDirectoryTeam', mode:'existing', teamId:'missing', entryId:old.id })).status, 400);
+  assert.equal((await post({ action:'matchDirectoryTeam', mode:'existing', teamId:'ohana-id', entryId:old.id })).status, 200);
+  const rematched = await post({ action:'getState' });
+  assert.deepEqual(rematched.body.config.gameChangerRecords['ohana-id'], { win:4, loss:2, tie:0 });
   assert.equal((await post({ action:'matchDirectoryTeam', mode:'unmatched', teamId:'ohana-id' })).status, 200);
   const unmatched = await post({ action:'getState' });
+  assert.deepEqual(unmatched.body.config.gameChangerRecords, {});
   assert.equal(unmatched.body.config.events['tm-current'].gameChangerTeams['ohana-id'], null);
   const detect = await post({ action:'autoFindGameChangerTeams', gcToken:'unused' });
   assert.equal(detect.status, 200);
@@ -246,7 +256,12 @@ test('admin can create a separate directory team from a wrong match, unmatch, an
   assert.equal((await post({ action:'saveDirectoryTeam', entry:{ name:'Bad', period:'2026-fall', url:'http://gc.com/no' } })).status, 400);
 });
 
-test('editing a linked opponent updates shared directory fields and keeps class scoped to its tournament', async () => {
+test('editing a linked opponent updates shared directory fields and keeps class scoped to its tournament', async t => {
+  t.mock.method(globalThis, 'fetch', async url => {
+    assert.match(String(url), /^https:\/\/api\.team-manager\.gc\.com\/public\/teams\//);
+    const id = new URL(url).pathname.split('/').at(-1);
+    return Response.json({ id, team_season:{ record:{ win:id === 'separate' ? 7 : 4, loss:2, tie:0 } } });
+  });
   const { catalog } = await seedFixture();
   await seedTeamDirectory(catalog);
   const [original] = await readDirectoryEntries();
@@ -283,6 +298,7 @@ test('editing a linked opponent updates shared directory fields and keeps class 
     entry:{ ...draft, url:replacement }, level:'' })).status, 200);
   const refreshed = (await post({ action:'getState' })).body;
   assert.equal(refreshed.config.events['tm-current'].gameChangerTeams['ohana-id'], replacement);
+  assert.deepEqual(refreshed.config.gameChangerRecords['ohana-id'], { win:4, loss:2, tie:0 });
   assert.equal(refreshed.opponents.find(team => team.teamId === 'ohana-id').level, '');
 
   assert.equal((await post({ action:'saveDirectoryTeam', entryId:original.id, teamId:'missing',

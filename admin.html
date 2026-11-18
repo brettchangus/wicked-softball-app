@@ -1207,7 +1207,8 @@ function gcReviewText(review) {
 function renderOpponents() {
   const links = gcLinks();
   const names = cfg().gameChangerTeamNames || {};
-  const records = SNAP?.config?.gameChangerRecords || {};
+  // Use the strongly consistent admin read; the public snapshot may still predate a saved match.
+  const records = STATE?.config?.gameChangerRecords || {};
   const rows = opponents();
   const linked = rows.filter(row => links[row.teamId]).length;
   $('#opponentsCollapsedSummary').textContent = `${rows.length} opponent${rows.length === 1 ? '' : 's'}`;
@@ -1311,8 +1312,8 @@ $('#gcRefreshRecords')?.addEventListener('click', async () => {
     return `Checked ${result.checked} GameChanger record${result.checked === 1 ? '' : 's'}; ${result.changed} changed`
       + (result.failed ? `; ${result.failed} unavailable` : '') + '.';
   });
-  if (result && requestedContext === contextQuery() && SNAP) {
-    SNAP.config = { ...(SNAP.config || {}), gameChangerRecords:result.records };
+  if (result && requestedContext === contextQuery() && STATE) {
+    STATE.config = { ...(STATE.config || {}), gameChangerRecords:result.records };
     renderOpponents();
   }
 });
