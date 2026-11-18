@@ -291,7 +291,7 @@ body.season-over #standingsCard{display:none!important;}
 @media(min-width:651px){.nxt-details{min-width:180px;}}
 .nxt-venue-block{display:flex;align-items:center;gap:6px;}
 .nxt-venue-name{font-size:13px;font-weight:700;opacity:.9;margin-bottom:2px;}
-.nxt-venue-pin{font-size:20px;flex-shrink:0;opacity:.8;width:35px;}
+.nxt-venue-pin,.nxt-weather-placeholder{font-size:20px;flex-shrink:0;opacity:.8;width:35px;}
 .nxt-venue-city{font-size:11px;opacity:.6;}
 .nxt-weather-row{display:flex;align-items:center;gap:6px;}
 .nxt-weather-row[hidden]{display:none!important;}
@@ -308,7 +308,7 @@ body.season-over #standingsCard{display:none!important;}
   .nxt-details{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 12px;min-width:0;padding-left:0;padding-top:10px;border-left:0;border-top:1px solid rgba(255,255,255,.2);}
   .nxt-venue-block{min-width:0;}
   .nxt-venue-block>div{min-width:0;}
-  .nxt-venue-pin{width:18px;font-size:18px;}
+  .nxt-venue-pin,.nxt-weather-placeholder{width:18px;font-size:18px;}
   .nxt-venue-name{font-size:12px;overflow-wrap:anywhere;}
   .nxt-weather-row{grid-column:2;grid-row:1;}
   .nxt-weather-icon{font-size:25px;}
@@ -1848,20 +1848,13 @@ async function fetchWeather(game, slot = null) {
     el.wind.innerHTML = wxLink(`${wdir} ${wind} mph`);
     el.row.hidden = false;
   } catch(e) {
-    // No forecast yet for that day: hide the weather row entirely until it's in range, and forget
-    // the target so the next 60s updateCountdown tick asks again (maybeFetchWeather skips a key it
-    // has already fetched — without this the row would stay hidden until a reload).
-    if (/outside forecast window/.test(e?.message || '')) {
-      el.row.hidden = true;
-      // Retry later: page 1 on its next tick, a later page when it is next in view.
-      if (slot) el.row.dataset.wxRetry = '1'; else window._wxKey = null;
-      return;
-    }
-    console.error('Weather fetch failed:', e);
+    if (!/outside forecast window/.test(e?.message || '')) console.error('Weather fetch failed:', e);
+    // Keep a quiet placeholder until a forecast is available, and retry on a later update.
+    if (slot) el.row.dataset.wxRetry = '1'; else window._wxKey = null;
     el.row.hidden = false;
-    el.icon.textContent = '—';
+    el.icon.innerHTML = '<i class="fa-solid fa-sun nxt-weather-placeholder" role="img" aria-label="Forecast not yet available" title="Forecast not yet available"></i>';
     el.temp.textContent = '';
-    el.wind.textContent = 'Weather unavailable';
+    el.wind.textContent = '';
   }
 }
 // Fetch weather only when the target changes, so the card tracks the "next game" as it advances

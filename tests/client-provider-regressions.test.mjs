@@ -603,7 +603,7 @@ test('team links never borrow the default team: snacks only for a configured URL
   assert.equal(ranked.statNorcalLbl.innerHTML, 'CA-NorCal<br>of 95');
 });
 
-test('an out-of-range forecast hides the weather row and clears the fetch key so a later tick retries',async()=>{
+test('an out-of-range forecast shows a sun placeholder and clears the fetch key so a later tick retries',async()=>{
   const els={};
   const globals={
     TOURNAMENT:{ venue:{ lat:37.7, lon:-121.9 } },
@@ -618,7 +618,9 @@ test('an out-of-range forecast hides the weather row and clears the fetch key so
   const tail=source.slice(start), end=tail.search(/^}/m)+1;
   const fetchWeather=vm.runInNewContext(`(${tail.slice(0,end)})`,globals);
   await fetchWeather({ day:'2026-09-19' });
-  assert.equal(els.wxRow.hidden, true);
+  assert.equal(els.wxRow.hidden, false);
+  assert.match(els.wxIcon.innerHTML, /aria-label="Forecast not yet available"/);
+  assert.equal(els.wxWind.textContent, '');
   assert.equal(globals.window._wxKey, null);
 });
 
@@ -753,7 +755,7 @@ test('a later page with no forecast yet is marked for retry without resetting pa
   const tail=source.slice(start), end=tail.search(/^}/m)+1;
   const fetchWeather=vm.runInNewContext(`(${tail.slice(0,end)})`,globals);
   await fetchWeather('2026-10-30T13:20:00',slot);
-  assert.equal(slot.row.hidden,true);
+  assert.equal(slot.row.hidden,false);
   assert.equal(slot.row.dataset.wxRetry,'1');
   assert.equal(globals.window._wxKey,'2026-10-17T13:20:00');   // page 1's own retry key untouched
 });
