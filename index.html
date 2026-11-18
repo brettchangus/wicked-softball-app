@@ -80,6 +80,22 @@ body.app-loading{overflow:hidden;}
 @keyframes loaderShadowPulse{0%,100%{opacity:.55;transform:scaleX(.86);}50%{opacity:1;transform:scaleX(1.08);}}
 @media(max-width:540px){.loader-stage{width:min(82vw,330px);}.loader-bracket-art{left:-34%;width:168%;opacity:.54;}.loader-meter{margin-top:20px;}}
 @media(prefers-reduced-motion:reduce){.loader-orb-spin{animation-duration:16s;}.loader-logo,.loader-orb-shadow{animation:none;}.loader-meter::before{transition-duration:.01ms;}.app-loader{transition-duration:.01ms;}}
+/* Six-armed snowflake shared by the header snow and the snow globe loader. */
+:root{--snowflake-img:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-11 -11 22 22'><defs><path id='a' d='M0 0V-10M0-6.5l-2.6-2.6M0-6.5l2.6-2.6M0-3.4l-1.7-1.7M0-3.4l1.7-1.7'/></defs><g fill='none' stroke='%23fff' stroke-width='1.5' stroke-linecap='round'><use href='%23a'/><use href='%23a' transform='rotate(60)'/><use href='%23a' transform='rotate(120)'/><use href='%23a' transform='rotate(180)'/><use href='%23a' transform='rotate(240)'/><use href='%23a' transform='rotate(300)'/></g></svg>");}
+/* Snow globe loader (December, .snow-globe set by startSnowGlobe): the wireframe orb becomes
+   tinted glass on a base, with a snow drift and swirling flakes behind the floating logo. */
+.loader-globe-inner,.loader-globe-base{display:none;}
+.app-loader.snow-globe .loader-globe-ring,.app-loader.snow-globe .loader-reflection{display:none;}
+.app-loader.snow-globe .loader-orb-shell::before{border-color:rgba(255,255,255,.75);background:radial-gradient(circle at 32% 25%,rgba(255,255,255,.16),transparent 24%),radial-gradient(circle at 50% 42%,rgba(186,230,253,.16),rgba(30,58,95,.32) 66%,rgba(186,230,253,.3) 100%);box-shadow:inset 0 0 30px rgba(224,242,254,.22),inset 0 -20px 40px rgba(186,230,253,.12),0 0 0 1px rgba(186,230,253,.3),0 0 40px rgba(186,230,253,.22);}
+.app-loader.snow-globe .loader-orb-shell{filter:drop-shadow(0 0 18px rgba(186,230,253,.25));}
+.app-loader.snow-globe .loader-globe-inner{display:block;position:absolute;inset:1.5%;border-radius:50%;overflow:hidden;}
+.loader-globe-swirl{position:absolute;inset:-15%;animation:loaderGlobeSwirl 11s linear infinite;}
+.loader-gflake{position:absolute;top:0;width:var(--s);height:var(--s);background:var(--snowflake-img) center/contain no-repeat;opacity:var(--o);filter:drop-shadow(0 0 2px rgba(255,255,255,.6));animation:loaderGflakeFall var(--d) ease-in-out var(--dl) infinite;}
+.loader-globe-scene{position:absolute;inset:0;width:100%;height:100%;}
+.app-loader.snow-globe .loader-globe-base{display:block;position:absolute;z-index:0;left:19%;right:19%;top:79%;height:20%;clip-path:polygon(10% 0,90% 0,100% 100%,0 100%);background:linear-gradient(180deg,#7f1d1d 0 52%,#d4a017 52% 58%,#991b1b 58% 84%,#d4a017 84% 89%,#450a0a 89%);box-shadow:inset 0 -6px 12px rgba(0,0,0,.4);}
+@keyframes loaderGlobeSwirl{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@keyframes loaderGflakeFall{0%{transform:translate(0,0)}25%{transform:translate(var(--sw),calc(var(--gh) * .25))}50%{transform:translate(calc(var(--sw) * -1),calc(var(--gh) * .5))}75%{transform:translate(var(--sw),calc(var(--gh) * .75))}100%{transform:translate(0,var(--gh))}}
+@media(prefers-reduced-motion:reduce){.loader-globe-swirl,.loader-gflake{animation:none;}}
 /* HEADER */
 .hdr{isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 18% 16%,rgba(255,255,255,.065),transparent 31%),radial-gradient(ellipse at 50% 120%,rgba(224,21,53,.27),transparent 53%),radial-gradient(ellipse at 92% 30%,rgba(126,0,24,.25),transparent 38%),linear-gradient(145deg,#08070a 0%,#100b0e 54%,#210008 100%);color:#fff;padding:16px 22px;min-height:112px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;border-bottom:1px solid rgba(255,52,86,.8);box-shadow:inset 0 -18px 34px rgba(94,0,17,.18),0 3px 16px rgba(72,0,12,.42);position:relative;}
 .hdr::before{content:'';position:absolute;z-index:0;left:18%;top:-130%;width:28%;height:330%;pointer-events:none;background:linear-gradient(105deg,transparent 20%,rgba(255,255,255,.055) 48%,transparent 70%);transform:rotate(8deg);filter:blur(1px);}
@@ -94,7 +110,7 @@ body.app-loading{overflow:hidden;}
 body.snowing .hdr>.hdr-snow{display:block;}
 .hdr-snow-gust{position:absolute;top:0;bottom:0;left:-70px;right:-70px;animation:hdrGust 13s ease-in-out infinite;}
 .hdr-flake{position:absolute;top:0;width:var(--size);height:var(--size);opacity:var(--o);animation:hdrFlakeFall var(--fall) linear var(--delay) infinite;will-change:transform;}
-.hdr-flake>i{display:block;width:100%;height:100%;animation:hdrFlakeSway var(--sway-dur) ease-in-out var(--sway-delay) infinite alternate;background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-11 -11 22 22'><defs><path id='a' d='M0 0V-10M0-6.5l-2.6-2.6M0-6.5l2.6-2.6M0-3.4l-1.7-1.7M0-3.4l1.7-1.7'/></defs><g fill='none' stroke='%23fff' stroke-width='1.5' stroke-linecap='round'><use href='%23a'/><use href='%23a' transform='rotate(60)'/><use href='%23a' transform='rotate(120)'/><use href='%23a' transform='rotate(180)'/><use href='%23a' transform='rotate(240)'/><use href='%23a' transform='rotate(300)'/></g></svg>") center/contain no-repeat;}
+.hdr-flake>i{display:block;width:100%;height:100%;animation:hdrFlakeSway var(--sway-dur) ease-in-out var(--sway-delay) infinite alternate;background:var(--snowflake-img) center/contain no-repeat;}
 @keyframes hdrFlakeFall{from{transform:translate(0,-24px)}to{transform:translate(var(--drift),calc(var(--h,140px) + 24px))}}
 @keyframes hdrFlakeSway{from{transform:translateX(calc(var(--sway) * -1)) rotate(var(--spin-from))}to{transform:translateX(var(--sway)) rotate(var(--spin-to))}}
 @keyframes hdrGust{0%,100%{transform:translateX(0)}22%{transform:translateX(28px)}40%{transform:translateX(6px)}63%{transform:translateX(52px)}82%{transform:translateX(-10px)}}
@@ -1017,7 +1033,54 @@ a.t-row:hover{background:var(--border);border-radius:6px;}
           <circle cx="0" cy="32" r="3"/><circle cx="0" cy="144" r="3"/><circle cx="0" cy="206" r="3"/><circle cx="0" cy="318" r="3"/><circle cx="250" cy="175" r="3"/>
         </g>
       </svg>
+      <div class="loader-globe-base"></div>
       <div class="loader-orb-shell">
+        <div class="loader-globe-inner">
+          <div class="loader-globe-swirl"></div>
+          <!-- Snow scene: back drift, snowman, reindeer, then a textured front drift they stand in. -->
+          <svg class="loader-globe-scene" viewBox="0 0 200 200">
+            <defs>
+              <filter id="sgTex" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="1.3" numOctaves="2" seed="7" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 .55  0 0 0 0 .66  0 0 0 0 .82  0 0 0 -2.4 1.3" result="s"/><feComposite in="s" in2="SourceGraphic" operator="in"/></filter>
+              <linearGradient id="sgFront" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#eef3f9"/><stop offset="1" stop-color="#c9d6e6"/></linearGradient>
+              <radialGradient id="sgBall" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#fff"/><stop offset=".7" stop-color="#e8eef6"/><stop offset="1" stop-color="#b9c8da"/></radialGradient>
+            </defs>
+            <path d="M0 200V146C18 138 30 144 48 137C66 130 82 141 102 138C122 135 138 124 158 128C176 132 189 141 200 138V200Z" fill="#d3dfec"/>
+            <path d="M0 200V146C18 138 30 144 48 137C66 130 82 141 102 138C122 135 138 124 158 128C176 132 189 141 200 138V200Z" fill="#fff" filter="url(#sgTex)" opacity=".5"/>
+            <g>
+              <path d="M34 122 23 113M27 116.5 25 111.5M50 122 60 114M56.5 117 60.5 116" stroke="#6b3b1f" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+              <circle cx="42" cy="143" r="11.5" fill="url(#sgBall)"/>
+              <circle cx="42" cy="124" r="8.5" fill="url(#sgBall)"/>
+              <circle cx="42" cy="109.5" r="6.5" fill="url(#sgBall)"/>
+              <rect x="35" y="115.5" width="14" height="3.4" rx="1.7" fill="#c8102e"/>
+              <path d="M45 117.5 47.5 126 44.4 126.4 43 118.5Z" fill="#a30d26"/>
+              <rect x="34.4" y="103.6" width="15.2" height="2.2" rx="1" fill="#1f2937"/>
+              <rect x="37.2" y="96" width="9.6" height="8.4" rx="1" fill="#1f2937"/>
+              <rect x="37.2" y="101.2" width="9.6" height="1.8" fill="#c8102e"/>
+              <circle cx="39.8" cy="108.6" r=".9" fill="#1f2937"/><circle cx="44.2" cy="108.6" r=".9" fill="#1f2937"/>
+              <path d="M42 110.6 49 111.8 42 112.8Z" fill="#f97316"/>
+              <circle cx="42" cy="122" r=".9" fill="#1f2937"/><circle cx="42" cy="126" r=".9" fill="#1f2937"/>
+            </g>
+            <g>
+              <path d="M152 140 151 154M156.5 141 157 155M167 141 166 154M171 140 172.5 153.5" stroke="#78350f" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+              <ellipse cx="162" cy="135.5" rx="14" ry="7.5" fill="#92400e"/>
+              <ellipse cx="163" cy="139" rx="9" ry="3" fill="#b45309" opacity=".55"/>
+              <path d="M175 131.5Q179 130 178.5 134" stroke="#f8fafc" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+              <path d="M148 134C146 128 145 123 146 119L152 120C152 124 153 128 156 132Z" fill="#92400e"/>
+              <path d="M145.5 113.5 143.5 104M144.4 108.4 140 105.6M144 106 141.8 102.4M147.5 113.5 151 104.4M149.6 108 153.6 106.2M150.4 106 152.2 102.2" stroke="#ca8a04" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+              <ellipse cx="151" cy="115" rx="3" ry="1.4" fill="#78350f" transform="rotate(25 151 115)"/>
+              <ellipse cx="145" cy="117.5" rx="6" ry="4.4" fill="#92400e" transform="rotate(-12 145 117.5)"/>
+              <ellipse cx="140" cy="119.5" rx="3.6" ry="2.8" fill="#c9965f"/>
+              <circle cx="145" cy="116" r=".95" fill="#1f2937"/>
+              <circle cx="137" cy="119" r="2" fill="#ef4444"/><circle cx="136.4" cy="118.4" r=".55" fill="#fecaca"/>
+              <path d="M147 124.5Q150.5 127 154 124.5" stroke="#c8102e" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+              <circle cx="150.5" cy="126.6" r="1.1" fill="#fbbf24"/>
+            </g>
+            <path d="M0 200V158C16 152 29 161 47 154C64 147 78 153 96 157C115 161 129 147 150 149C170 151 183 159 200 153V200Z" fill="url(#sgFront)"/>
+            <path d="M0 200V158C16 152 29 161 47 154C64 147 78 153 96 157C115 161 129 147 150 149C170 151 183 159 200 153V200Z" fill="#fff" filter="url(#sgTex)"/>
+            <path d="M14 170Q26 165 38 169M58 176Q72 171 84 175M112 168Q124 163 136 166M150 179Q164 174 178 178M30 188Q44 184 58 187M96 190Q112 185 126 189" stroke="#b7c7da" stroke-width="1" stroke-linecap="round" fill="none" opacity=".75"/>
+            <g fill="#fff"><circle cx="22" cy="160" r=".9"/><circle cx="70" cy="163" r=".7"/><circle cx="104" cy="166" r=".9"/><circle cx="141" cy="158" r=".7"/><circle cx="183" cy="162" r=".8"/><circle cx="60" cy="146" r=".6"/><circle cx="120" cy="140" r=".7"/></g>
+          </svg>
+        </div>
         <div class="loader-orb-spin">
           <span class="loader-globe-ring r1"></span>
           <span class="loader-globe-ring r2"></span>
@@ -1042,6 +1105,29 @@ a.t-row:hover{background:var(--border);border-radius:6px;}
     <button type="button" class="loader-retry" id="loaderRetry" onclick="retryInitialLoad()">Try again</button>
   </div>
 </div>
+<script>
+// The loader shows before tournament data arrives, so the snow globe follows the
+// calendar (December, Pacific time) rather than the tournament's dates.
+function startSnowGlobe() {
+  const loader = document.getElementById('appLoader');
+  const swirl = loader && loader.querySelector('.loader-globe-swirl');
+  if (!swirl || swirl.firstChild) return;
+  loader.classList.add('snow-globe');
+  const r = (a, b) => a + Math.random() * (b - a);
+  swirl.style.setProperty('--gh', `${swirl.offsetHeight * 1.1}px`);
+  for (let i = 0; i < 80; i++) {
+    const f = document.createElement('span');
+    f.className = 'loader-gflake';
+    const d = r(3.5, 7.5);
+    f.style.cssText = `left:${r(0, 100).toFixed(1)}%;top:${r(-12, 4).toFixed(1)}%;--s:${r(5, 11).toFixed(1)}px;--o:${r(.55, 1).toFixed(2)};` +
+      `--d:${d.toFixed(2)}s;--dl:${(-r(0, d)).toFixed(2)}s;--sw:${r(4, 16).toFixed(0)}px;transform:translateY(${r(0, 260).toFixed(0)}px)`;
+    swirl.appendChild(f);
+  }
+}
+try {
+  if (new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles', month: 'numeric' }) === '12') startSnowGlobe();
+} catch (e) {}
+</script>
 <div class="ptr" id="ptr" aria-hidden="true"><i class="fa-solid fa-rotate-right"></i></div>
 
 <!-- HEADER -->
