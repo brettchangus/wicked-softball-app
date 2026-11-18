@@ -82,7 +82,7 @@ body.app-loading{overflow:hidden;}
 @media(prefers-reduced-motion:reduce){.loader-orb-spin{animation-duration:16s;}.loader-logo,.loader-orb-shadow{animation:none;}.loader-meter::before{transition-duration:.01ms;}.app-loader{transition-duration:.01ms;}}
 /* Six-armed snowflake shared by the header snow and the snow globe loader. */
 :root{--snowflake-img:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-11 -11 22 22'><defs><path id='a' d='M0 0V-10M0-6.5l-2.6-2.6M0-6.5l2.6-2.6M0-3.4l-1.7-1.7M0-3.4l1.7-1.7'/></defs><g fill='none' stroke='%23fff' stroke-width='1.5' stroke-linecap='round'><use href='%23a'/><use href='%23a' transform='rotate(60)'/><use href='%23a' transform='rotate(120)'/><use href='%23a' transform='rotate(180)'/><use href='%23a' transform='rotate(240)'/><use href='%23a' transform='rotate(300)'/></g></svg>");}
-/* Snow globe loader (December, .snow-globe set by startSnowGlobe): the wireframe orb becomes
+/* Snow globe loader (holiday season, .snow-globe set by startSnowGlobe): the wireframe orb becomes
    tinted glass on a base, with a snow drift and swirling flakes behind the floating logo. */
 .loader-globe-inner,.loader-globe-base{display:none;}
 .app-loader.snow-globe .loader-globe-ring,.app-loader.snow-globe .loader-reflection{display:none;}
@@ -1106,8 +1106,14 @@ a.t-row:hover{background:var(--border);border-radius:6px;}
   </div>
 </div>
 <script>
-// The loader shows before tournament data arrives, so the snow globe follows the
-// calendar (December, Pacific time) rather than the tournament's dates.
+// Holiday season: every holiday theme (snow globe loader, header snow, reindeer TBD
+// badge) shows from Nov 1 through Dec 31, by today's date in Pacific time.
+function isHolidaySeason() {
+  try {
+    const month = new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles', month: 'numeric' });
+    return month === '11' || month === '12';
+  } catch (e) { return false; }
+}
 function startSnowGlobe() {
   const loader = document.getElementById('appLoader');
   const swirl = loader && loader.querySelector('.loader-globe-swirl');
@@ -1124,9 +1130,7 @@ function startSnowGlobe() {
     swirl.appendChild(f);
   }
 }
-try {
-  if (new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles', month: 'numeric' }) === '12') startSnowGlobe();
-} catch (e) {}
+if (isHolidaySeason()) startSnowGlobe();
 </script>
 <div class="ptr" id="ptr" aria-hidden="true"><i class="fa-solid fa-rotate-right"></i></div>
 
@@ -1569,13 +1573,9 @@ function nextTeamRowHtml(teamId, teamName, nameHtml = null, projected = false, r
     <span class="nxt-record nxt-gc-record">${teamId ? gameChangerRecordHtml(teamId) : '—'}</span>`;
 }
 // Opponent-TBD badge: a home plate with "waiting" dots by default, a reindeer
-// for tournaments played in December. Inline SVG scales with .nxt-badge.
+// during the holiday season (isHolidaySeason). Inline SVG scales with .nxt-badge.
 const TBD_BADGE_PLATE = '<svg viewBox="0 0 35 35" width="100%" height="100%" aria-hidden="true"><rect width="35" height="35" rx="5" fill="#374151"/><path d="M8.5 8.5H26.5V19L17.5 27.5 8.5 19Z" fill="#f3f4f6"/><circle class="tbd-dot" cx="13.3" cy="15.5" r="1.7" fill="#374151"/><circle class="tbd-dot" cx="17.5" cy="15.5" r="1.7" fill="#374151" style="animation-delay:.2s"/><circle class="tbd-dot" cx="21.7" cy="15.5" r="1.7" fill="#374151" style="animation-delay:.4s"/></svg>';
 const TBD_BADGE_REINDEER = '<svg viewBox="0 0 35 35" width="100%" height="100%" aria-hidden="true"><rect width="35" height="35" rx="5" fill="#bfdbfe"/><g fill="#fff" opacity=".9"><circle cx="4.5" cy="6" r=".9"/><circle cx="30.5" cy="5" r=".8"/><circle cx="3.6" cy="27" r=".8"/><circle cx="31.5" cy="29" r=".9"/><circle cx="6" cy="16" r=".6"/><circle cx="29.5" cy="17" r=".6"/></g><path d="M13 12.5 10 5M11.2 8.2 7 7.2M10.4 6.2 9 3.6M22 12.5 25 5M23.8 8.2 28 7.2M24.6 6.2 26 3.6" stroke="#ca8a04" stroke-width="1.8" stroke-linecap="round" fill="none"/><ellipse cx="10" cy="15.5" rx="2.6" ry="1.4" fill="#92400e" transform="rotate(-25 10 15.5)"/><ellipse cx="25" cy="15.5" rx="2.6" ry="1.4" fill="#92400e" transform="rotate(25 25 15.5)"/><ellipse cx="17.5" cy="20" rx="7" ry="8.3" fill="#92400e"/><ellipse cx="17.5" cy="25" rx="4.6" ry="3.6" fill="#c9965f"/><circle cx="14.6" cy="18" r="1.15" fill="#1f2937"/><circle cx="20.4" cy="18" r="1.15" fill="#1f2937"/><circle class="tbd-glow" cx="17.5" cy="23.4" r="3.6" fill="#ef4444" opacity=".35"/><circle cx="17.5" cy="23.4" r="2.3" fill="#ef4444"/><circle cx="16.8" cy="22.7" r=".6" fill="#fecaca"/></svg>';
-// Holiday theme (reindeer TBD badge, header snow) for tournaments played in December.
-function isDecemberTournament() {
-  return (TOURNAMENT.dates || []).some(d => String(d).slice(5, 7) === '12');
-}
 // Header snow: one element per flake. Each time a flake leaves the bottom it is
 // given a new column, drift, sway and spin (while it's above the header, out of
 // sight), so the pattern never repeats. Timing (size, speed, delays) stays fixed
@@ -1624,7 +1624,7 @@ function startHeaderSnow() {
   if (window.ResizeObserver) new ResizeObserver(setHeight).observe(snow);
 }
 function tbdBadgeHtml() {
-  return `<div class="nxt-badge tbd-badge" title="Opponent to be determined">${isDecemberTournament() ? TBD_BADGE_REINDEER : TBD_BADGE_PLATE}</div>`;
+  return `<div class="nxt-badge tbd-badge" title="Opponent to be determined">${isHolidaySeason() ? TBD_BADGE_REINDEER : TBD_BADGE_PLATE}</div>`;
 }
 function displayTeamName(name, teamId) {
   return historyEsc(TEAM_DISPLAY[teamId]?.name || splitRosterName(name).team);
@@ -4883,7 +4883,7 @@ function applySnapshot(snap) {
   applyMiniGame(snap);
   SCHEDULE_PENDING = !SEASON_OVER && !!snap.meta?.schedulePending;
   document.body.classList.toggle('schedule-pending', SCHEDULE_PENDING);
-  document.body.classList.toggle('snowing', isDecemberTournament());
+  document.body.classList.toggle('snowing', isHolidaySeason());
   startHeaderSnow();
   document.body.classList.toggle('season-over', SEASON_OVER);
   TOURNAMENT_CANCELLED = !SEASON_OVER && snap.meta?.cancelled === true;
