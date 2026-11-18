@@ -122,6 +122,7 @@ test('Re-run setup that removes NorCal games re-reads finished pools, so their s
   let standings = [{teamID:MY_ID,team:'Example Stars',record:'1-1'},{teamID:'b2',team:'B Team',record:'1-1'}];
   const division = {_key:'div10',name:'10U',rounds:[{_key:'pool-r',type:'pool',name:'Pool Play',pools:[{}]}]};
   t.mock.method(globalThis,'fetch',async url => {
+    if (new URL(url).hostname !== 'norcalusasoftball.com') return new Response('Forbidden', {status:403});
     const fixture = router({'info-v3.0':common([division]),'header4EP':{name:'Fixture Classic'},'poolDisplay/false/pool-r/1/0':pool(1,games,standings)});
     return {ok:true,json:async () => fixture(String(url))};
   });

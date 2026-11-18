@@ -11,7 +11,7 @@
 import { SETUP_VERSION } from './tournament.js';
 import { classCode, divisionAges, divisionMatchesAge, divisionLevel, parseAge, teamClassAge, teamClassLevel } from './divisions.js';
 
-const API = 'https://norcal.registerplay.com/api/v1/EP';
+const API = 'https://norcalusasoftball.com/api/v1/EP';
 
 async function j(url) {
   const r = await fetch(url, { signal: AbortSignal.timeout(12000) });
@@ -26,7 +26,7 @@ async function j(url) {
 // returning null, so a caller can tell "NorCal has no such team" from "the read failed".
 export async function fetchTeamStats(teamId, { throwOnError = false } = {}) {
   let data;
-  try { data = await j(`https://norcal.registerplay.com/api/v1/Team/${teamId}`); }
+  try { data = await j(`https://norcalusasoftball.com/api/v1/Team/${teamId}`); }
   catch (error) { if (throwOnError) throw error; return null; }
   try {
     // A team that hasn't played this season has no `apex` block at all (verified live on a new
@@ -102,7 +102,7 @@ export function teamStatsFrom(data = {}) {
 // disambiguate a team whose name appears in more than one division. Returns null on any miss.
 export async function fetchTeamProfile(teamId) {
   try {
-    const data = await j(`https://norcal.registerplay.com/api/v1/Team/${teamId}`);
+    const data = await j(`https://norcalusasoftball.com/api/v1/Team/${teamId}`);
     const info = data.info || {};
     if (!info.teamClass) return null;
     return { name: info.name || null, teamClass: info.teamClass,

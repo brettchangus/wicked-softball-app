@@ -15,8 +15,8 @@ import { readResults, writeResults, readOverrides, removeMovedOverrides, recordS
 import { hasScheduleChanges, moveReplacedOverrides, scheduleLogEntry, unconfirmedLogEntry, appliesScheduleChanges } from './schedule-changes.js';
 import { loadTeamDisplay } from './team-display.js';
 
-const POOL_API    = (roundKey, n) => `https://norcal.registerplay.com/api/v1/EP/poolDisplay/false/${roundKey}/${n}/0`;
-const BRACKET_API = (id) => `https://norcal.registerplay.com/api/v1/EP/Round/bracket/${id}/false`;
+const POOL_API    = (roundKey, n) => `https://norcalusasoftball.com/api/v1/EP/poolDisplay/false/${roundKey}/${n}/0`;
+const BRACKET_API = (id) => `https://norcalusasoftball.com/api/v1/EP/Round/bracket/${id}/false`;
 const fetchJson = async (url) => (await fetch(url, { signal: AbortSignal.timeout(8000) })).json();
 const isFinal = st => st === 'completed' || st === 'won' || st === 'lost';
 const WINDOW_MS = 15 * 60 * 1000;
