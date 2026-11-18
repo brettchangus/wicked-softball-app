@@ -34,7 +34,7 @@ test('relay rejects missing/wrong authentication and missing secret before fetch
 
 test('relay permits every required endpoint and never forwards credentials or cookies', async t => {
   const paths = [path, '/api/v1/EP/header4EP/1', '/api/v1/EP/division-detail-v3.0/2',
-    '/api/v1/EP/divisionFacilities-v2.0/2', '/api/v1/EP/poolDisplay/false/3/2/0',
+    '/api/v1/EP/divisionFacilities-v2.0/2', '/api/v1/EP/divisionTeams-v2.0/2', '/api/v1/EP/poolDisplay/false/3/2/0',
     '/api/v1/EP/Round/bracket/4/false', '/api/v1/Team/5'];
   const called = [];
   t.mock.method(globalThis, 'fetch', async (url, init) => {

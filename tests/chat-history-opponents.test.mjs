@@ -11,9 +11,9 @@ const chat = (await import('../netlify/functions/chat.js')).default;
 
 // `stored` / `archive` / `static` are where a completed season's earlier tournament is read from.
 // `active` is an ongoing season, whose prompt has no game log — so nothing is read for it.
-for (const storage of ['stored', 'archive', 'static', 'active']) {
+for (const storage of ['stored', 'archive', 'static', 'active', 'pending']) {
   test(`chat applies each tournament's opponent edits to season history (${storage})`, async t => {
-    const active = storage === 'active';
+    const active = storage === 'active' || storage === 'pending';
     const teamKey = `history-${storage}`, seasonKey = 'example-season';
     const scope = eventKey => ({ teamKey, seasonKey, eventKey });
     const team = { key:teamKey, name:'Example Team', defaultSeasonKey:seasonKey };
@@ -38,6 +38,15 @@ for (const storage of ['stored', 'archive', 'static', 'active']) {
       teams:[{ id:'ours', name:'Example Team' }, { id:'opp', name:'Provider Opponent' }], games:[],
     } }, brackets:[] });
     const past = tournament('earlier'), current = tournament('current'), untouched = tournament('untouched');
+    if (storage === 'pending') {
+      events.current.config.opponents.opp.coach = 'Updated Coach';
+      current.meta.schedulePending = true;
+      current.meta.division = '10B/C';
+      current.meta.registeredTeams = [
+        { id:'opp', name:'Provider Opponent' }, { id:'other', name:'Unedited Team - Original Coach' },
+      ];
+      current.pools = {};
+    }
     current.meta.wicked = { season:'3-0', games:Object.keys(events).map(key => ({
       eventId:events[key].providerRef, event:events[key].name, oppId:'opp', opp:'Provider Opponent',
       date:'2026-08-01', res:'W', score:'2-1',
@@ -74,6 +83,12 @@ for (const storage of ['stored', 'archive', 'static', 'active']) {
     assert.equal(response.status, 200);
     if (active) {
       assert.doesNotMatch(prompt, /Earlier Cup — W/);
+      if (storage === 'pending') {
+        assert.match(prompt, /Registered teams \(10B\/C\), 2: Edited Current - Updated Coach; Unedited Team - Original Coach/);
+        assert.doesNotMatch(prompt, /Registered teams[^\n]*Provider Opponent/);
+        const stored = await readStructure('200', scope('current'));
+        assert.equal(stored.meta.registeredTeams[0].name, 'Provider Opponent');
+      }
     } else {
       assert.match(prompt, /Earlier Cup — W 2–1 vs Edited Past - Updated Coach/);
       assert.match(prompt, /Current Cup — W 2–1 vs Edited Current/);

@@ -12,6 +12,8 @@ export function gameChangerOpponents(structure) {
       teams.set(String(id), String(name));
   };
   Object.values(structure?.pools || {}).forEach(pool => (pool.teams || []).forEach(t => add(t.id, t.name)));
+  if (structure?.meta?.schedulePending)
+    (structure.meta.registeredTeams || []).forEach(t => add(t.id, t.name));
   (structure?.brackets || []).forEach(bracket => {
     (bracket.teams || []).forEach(t => add(t.id, t.name));
     (bracket.frame || []).forEach(game => { add(game.topId, game.topName); add(game.botId, game.botName); });

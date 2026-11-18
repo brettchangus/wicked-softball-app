@@ -503,6 +503,14 @@ test('pending-schedule standings show 0–0 and list Wicked first among register
   assert.equal((html.match(/<div class="cs-column-heading"><span>Team<\/span><span class="cs-wl-heading" title="Tournament record">W–L<\/span><img src="\/assets\/gamechanger-logo\.png" alt="GameChanger record" title="GameChanger season record"><\/div>/g) || []).length, 2);
   assert.match(html, /Example Banshees[\s\S]*?<span class="cs-team-record">—<\/span>/);
   assert.doesNotMatch(html, /gc-team-link/);
+  const norcal = render({division:'10B/C',registeredTeams:[
+    {id:'opp',name:'Sample Storm - Smith'}, {id:'wicked',name:'Wicked Elite-Agar'}
+  ]});
+  assert.ok(norcal.indexOf('Wicked Elite') < norcal.indexOf('Sample Storm'));
+  assert.match(norcal, /data-registered-team="opp"/);
+  assert.match(norcal, /Registered teams/);
+  assert.match(norcal, /10B\/C/);
+  assert.equal((norcal.match(/<span class="cs-team-wl">0–0<\/span>/g) || []).length, 2);
 });
 
 test('pending standings show the tournament record when no roster is published',()=>{
@@ -514,6 +522,20 @@ test('pending standings show the tournament record when no roster is published',
   assert.match(nodes.standingsPendingNote.innerHTML,/Tournament record: 0–0/);
 });
 
+test('pending NorCal standings render their division registration list',()=>{
+  const nodes={sbPendingNote:{},standingsPendingNote:{}};
+  let rendered;
+  const render=client('renderPendingSchedule',{
+    document:{getElementById:id=>nodes[id]}, formatTourneyDates:()=>'', historyEsc:value=>String(value),
+    comingSoonTeamsHtml:meta=>{ rendered=meta; return 'Registered NorCal teams'; }
+  });
+  const meta={provider:'norcal',schedulePending:true,registeredTeams:[{id:'opp',name:'Storm'}]};
+  render({meta});
+  assert.equal(rendered,meta);
+  assert.equal(nodes.standingsPendingNote.innerHTML,'Registered NorCal teams');
+  assert.match(nodes.sbPendingNote.innerHTML,/Schedule not published yet/);
+});
+
 test('registered-team popup uses our team ID for Wicked GameChanger link',()=>{
   const subtitleClasses=new Set();
   const nodes={
@@ -523,7 +545,7 @@ test('registered-team popup uses our team ID for Wicked GameChanger link',()=>{
   };
   const splitRosterName=client('splitRosterName');
   const globals={
-    PENDING_AST_META:{division:'10U',ast:{region:'South Bay',teamName:'Wicked Elite-Agar',teams:['Wicked Elite-Agar','Example Outlaws-Avina']}},
+    PENDING_REGISTERED_META:{division:'10U',ast:{region:'South Bay',teamName:'Wicked Elite-Agar',teams:['Wicked Elite-Agar','Example Outlaws-Avina']}},
     MY_ID:'example-team', MY_NAME:'Wicked Elite', AST_TEAM_NAME:'Wicked Elite-Agar', splitRosterName,
     GAMECHANGER_TEAMS:{
       'example-team':'https://web.gc.com/teams/wicked-gc/roster',
@@ -558,6 +580,10 @@ test('registered-team popup uses our team ID for Wicked GameChanger link',()=>{
   assert.match(nodes.modalBody.innerHTML, /href="https:\/\/web\.gc\.com\/teams\/benicia-gc\/team"/);
   assert.match(nodes.modalLocation.innerHTML, /Avina/);
   assert.doesNotMatch(nodes.modalLocation.innerHTML, /Agar|Example City/);
+  globals.PENDING_REGISTERED_META = {division:'10B/C', registeredTeams:[{id:'storm',name:'Storm - Smith'}]};
+  client('showRegisteredTeam',globals)('storm');
+  assert.equal(nodes.modalTitle.textContent,'Storm');
+  assert.match(nodes.modalBody.innerHTML,/https:\/\/norcalusasoftball.com\/pages\/team\/detail\/storm/);
 });
 
 test('coming-soon location is the AST town, read from the age heading when the structure predates ast.location',()=>{

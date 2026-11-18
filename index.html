@@ -1447,7 +1447,7 @@ let GAMECHANGER_LOCATIONS = {}; // provider team id → saved GameChanger city/s
 // provider team id → { name, coach, city, state, providerName }: each team's display properties as
 // resolved by the server (admin edits → provider → GameChanger; see lib/opponents.js).
 let TEAM_DISPLAY = {};
-let PENDING_AST_META = null;
+let PENDING_REGISTERED_META = null;
 let AST_TEAM_NAME = '';
 function nextTeamNameHtml(nameHtml, teamId, teamName) {
   return `<span class="nxt-team-name-line">${nameHtml}</span>${gameChangerLocationHtml(teamId, teamName)}`;
@@ -4079,15 +4079,17 @@ function teamModalLinksHtml(teamId, providerHref = '', providerName = '') {
   return links ? `<div class="team-modal-links">${links}</div>` : '';
 }
 function showRegisteredTeam(name) {
-  const meta = PENDING_AST_META;
-  if (!meta?.ast?.teams?.includes(name)) return;
+  const meta = PENDING_REGISTERED_META;
+  const registered = meta?.registeredTeams?.find(t => t.id === name);
+  if (!registered && !meta?.ast?.teams?.includes(name)) return;
+  if (registered) name = registered.name;
   const key = 'name:' + String(name).toLowerCase().replace(/[^a-z0-9]/g, '');
-  const gcTeamId = registeredTeamIsOurs(name, meta.ast, { name:MY_NAME }) ? MY_ID : key;
+  const gcTeamId = registered ? registered.id : registeredTeamIsOurs(name, meta.ast, { name:MY_NAME }) ? MY_ID : key;
   const team = TEAM_DISPLAY[gcTeamId]?.name || splitRosterName(name).team;
   setTeamModalHeader(team, gcTeamId, name);
   document.getElementById('modalBody').innerHTML = `
     <div style="margin-bottom:12px"><span class="pool-badge">Registered team</span></div>
-    ${teamModalLinksHtml(gcTeamId)}
+    ${teamModalLinksHtml(gcTeamId, registered ? `https://norcalusasoftball.com/pages/team/detail/${encodeURIComponent(registered.id)}` : '', registered ? 'NorCal' : '')}
     ${meta.division ? `<p>Tournament division: ${historyEsc(meta.division)}</p>` : ''}
     <p class="note">Game times, fields, pools, and matchups will appear when the tournament publishes its schedule.</p>`;
   document.getElementById('teamModal').classList.add('open');
@@ -4975,11 +4977,15 @@ function registeredTeamIsOurs(entry, ast, team = {}) {
     : new Set([team.name, team.shortName].map(key).filter(Boolean)).has(key(splitRosterName(entry).team));
 }
 function comingSoonTeamsHtml(meta, team = {}) {
-  const ast = meta.ast;
+  const ast = meta.ast || {};
+  const registered = meta.registeredTeams || [];
+  const byName = new Map(registered.map(t => [t.id, t]));
+  const label = entry => byName.get(entry)?.name || entry;
   const key = value => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const isOurEntry = entry => registeredTeamIsOurs(entry, ast, team);
-  const teams = [...ast.teams].sort((a, b) => Number(isOurEntry(b)) - Number(isOurEntry(a))
-    || a.localeCompare(b, undefined, { sensitivity:'base', numeric:true }));
+  const isOurEntry = entry => byName.has(entry) ? entry === MY_ID : registeredTeamIsOurs(entry, ast, team);
+  const teams = (registered.length ? registered.map(t => t.id) : [...(ast.teams || [])])
+    .sort((a, b) => Number(isOurEntry(b)) - Number(isOurEntry(a))
+      || label(a).localeCompare(label(b), undefined, { sensitivity:'base', numeric:true }));
   const details = [ast.region, meta.division, comingSoonTown(meta)].filter(Boolean).join(' · ');
   return `<section class="cs-teams" aria-label="Registered teams">
     <div class="cs-teams-hdr">
@@ -4991,21 +4997,22 @@ function comingSoonTeamsHtml(meta, team = {}) {
     </div>
     <ol class="cs-team-grid">${teams.map((entry, i) => {
       const isUs = isOurEntry(entry);
-      const teamId = isUs ? MY_ID : 'name:' + key(entry);
-      const team = TEAM_DISPLAY[teamId]?.name || splitRosterName(entry).team;
+      const teamId = byName.has(entry) ? entry : isUs ? MY_ID : 'name:' + key(entry);
+      const name = label(entry);
+      const team = TEAM_DISPLAY[teamId]?.name || splitRosterName(name).team;
       const record = gameChangerRecordHtml(teamId);
       return `<li class="cs-team${isUs ? ' is-us' : ''}"><span class="cs-team-num">${i + 1}</span>`
-        + `<span class="cs-team-name"><button class="team-link" data-registered-team="${historyEsc(entry)}"><b>${historyEsc(team)}</b></button>${gameChangerLocationHtml(teamId, entry)}</span>`
+        + `<span class="cs-team-name"><button class="team-link" data-registered-team="${historyEsc(entry)}"><b>${historyEsc(team)}</b></button>${gameChangerLocationHtml(teamId, name)}</span>`
         + `<span class="cs-team-wl">0–0</span><span class="cs-team-record">${record}</span></li>`;
     }).join('')}</ol>
   </section>`;
 }
 
-// Scoreboard + standings content while the schedule is pending. For AST tournaments the standings
+// Scoreboard + standings content while the schedule is pending. For AST and NorCal the standings
 // card lists the registered teams (the same card the coming-soon page used).
 function renderPendingSchedule(snap) {
   const meta = snap.meta || {};
-  PENDING_AST_META = meta.ast?.teams?.length ? meta : null;
+  PENDING_REGISTERED_META = meta.registeredTeams?.length || meta.ast?.teams?.length ? meta : null;
   const info = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>';
   const when = formatTourneyDates(meta.dates);
   const sb = document.getElementById('sbPendingNote');
@@ -5013,7 +5020,7 @@ function renderPendingSchedule(snap) {
     ? `<div class="pending-msg">${info}<div><b>Tournament cancelled.</b> No schedule was published.</div></div>`
     : `<div class="pending-msg">${info}<div><b>Schedule not published yet.</b> Game times, fields, and pools${when ? ` for ${historyEsc(when)}` : ''} will appear here automatically once ${meta.provider === 'norcal' ? 'NorCal' : 'the tournament'} posts them.</div></div>`;
   const standings = document.getElementById('standingsPendingNote');
-  if (standings) standings.innerHTML = meta.ast?.teams?.length
+  if (standings) standings.innerHTML = meta.registeredTeams?.length || meta.ast?.teams?.length
     ? comingSoonTeamsHtml(meta, snap.context?.team || {})
     : TOURNAMENT_CANCELLED ? `<div class="pending-msg">${info}<div><b>Tournament cancelled.</b> No pools were set.</div></div>`
     : `<div class="pending-msg">${info}<div><b>Pools aren't set yet.</b> Tournament record: 0–0. Standings will appear once the schedule is published.</div></div>`;

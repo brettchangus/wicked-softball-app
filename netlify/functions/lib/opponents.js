@@ -108,6 +108,7 @@ export function providerTeamLocations(structure) {
       locations[team.id] = { city:tidy(team.city), state:normalizeState(team.state) };
   };
   Object.values(structure?.pools || {}).forEach(pool => (pool.teams || []).forEach(add));
+  (structure?.meta?.registeredTeams || []).forEach(add);
   (structure?.brackets || []).forEach(bracket => (bracket.teams || []).forEach(add));
   return locations;
 }
@@ -168,6 +169,7 @@ export function teamDisplayMap(structure, savedOverrides = {}, gameChangerLocati
   const teams = gameChangerOpponents(structure).map(t => [t.teamId, t.name]);
   const ownId = String(structure?.meta?.providerTeamId || '');
   const ownName = ownId && [
+    ...(structure?.meta?.registeredTeams || []),
     ...Object.values(structure?.pools || {}).flatMap(pool => pool.teams || []),
     ...(structure?.brackets || []).flatMap(bracket => bracket.teams || []),
   ].find(team => String(team?.id) === ownId)?.name;

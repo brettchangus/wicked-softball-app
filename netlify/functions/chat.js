@@ -126,6 +126,10 @@ export function buildScheduleContext(snap, team = {}) {
     const where = [m.ast.region, m.division, m.ast.location].filter(Boolean).join(', ');
     lines.push(`Registered teams${where ? ` (${where})` : ''}, ${m.ast.teams.length}: ${m.ast.teams.join('; ')}`);
   }
+  if (m.registeredTeams?.length) {
+    const names = m.registeredTeams.map(t => t.name);
+    lines.push(`Registered teams (${m.division || 'selected divisions'}), ${names.length}: ${names.join('; ')}`);
+  }
   const w = snap.wicked || m.wicked;
   if (w) lines.push(`⟦TEAM⟧ season record: ${w.season || '0-0'}; ${w.rank != null ? `NorCal rank #${w.rank}${w.rankOf != null ? ` of ${w.rankOf}` : ''}` : 'no NorCal rank yet'}.`);
   lines.push('');
@@ -798,6 +802,11 @@ export default async function handler(req) {
     if (snap.meta?.ast?.teams?.length) {
       snap = { ...snap, meta:{ ...snap.meta,
         ast:{ ...snap.meta.ast, teams:registeredTeamLabels(snap.meta.ast.teams, display) } } };
+    }
+    if (snap.meta?.registeredTeams?.length) {
+      snap = { ...snap, meta:{ ...snap.meta, registeredTeams:snap.meta.registeredTeams.map(team => ({
+        ...team, name:display[team.id]?.label || team.name,
+      })) } };
     }
     const servedFinalStats = servedSeason.finalStats || season.finalStats;
     if (seasonIsComplete(season) && servedFinalStats) {

@@ -1,6 +1,6 @@
 // Cloudflare module Worker. RELAY_SECRET is an encrypted Worker secret.
 const ORIGIN = 'https://norcalusasoftball.com';
-const ALLOWED_PATH = /^\/api\/v1\/(?:Team\/\d+|EP\/(?:info-v3\.0\/desktop\/\d+|header4EP\/\d+|division-detail-v3\.0\/\d+|divisionFacilities-v2\.0\/\d+|poolDisplay\/false\/\d+\/[1-9]\d*\/0|Round\/bracket\/\d+\/false))$/;
+const ALLOWED_PATH = /^\/api\/v1\/(?:Team\/\d+|EP\/(?:info-v3\.0\/desktop\/\d+|header4EP\/\d+|division-detail-v3\.0\/\d+|divisionTeams-v2\.0\/\d+|divisionFacilities-v2\.0\/\d+|poolDisplay\/false\/\d+\/[1-9]\d*\/0|Round\/bracket\/\d+\/false))$/;
 
 function json(body, status = 200) {
   return Response.json(body, { status, headers:{ 'Cache-Control':'no-store', 'X-Content-Type-Options':'nosniff' } });

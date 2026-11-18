@@ -643,6 +643,31 @@ export async function buildStructure(eventId, { myId, agePrefix = '10', division
   const ws = statMap[myId] || await fetchTeamStatsFn(myId);
   const wicked = ws ? { season: ws.season, rank: ws.rank, rankOf: ws.rankOf, games: ws.games || [], tournaments: ws.tournaments || [] } : null;
 
+  // Who's Playing is published independently of pools. Read only the selected divisions;
+  // header4EP's registration list spans every age group and cannot identify their division.
+  const schedulePending = !poolRounds.length && !bracketRounds.length;
+  const registered = new Map();
+  if (schedulePending && !info.whosPlayingHidden) {
+    const rosters = await Promise.all(divs.map(async div => {
+      try {
+        const rows = await fetchJson(`${API}/divisionTeams-v2.0/${div._key}`);
+        if (!Array.isArray(rows)) throw new Error('Invalid NorCal registration list');
+        return { div, rows };
+      } catch (error) {
+        console.error('NorCal registered teams unavailable:', div._key, error.message);
+        return { div, rows:[] };
+      }
+    }));
+    for (const { div, rows } of rosters) for (const row of rows) {
+      if (!row?._key || !row.name) continue;
+      const id = String(row._key), previous = registered.get(id);
+      if (previous) { if (!previous.divisionIds.includes(div._key)) previous.divisionIds.push(div._key); continue; }
+      const [city = '', state = ''] = String(row.location || '').split(',').map(s => s.trim());
+      registered.set(id, { id, name:String(row.name).replace(/^\d{1,2}[A-Za-z/]+\s*-\s*/, '').trim(),
+        city, state:state.replace(/-Northern$/i, ''), divisionIds:[div._key] });
+    }
+  }
+
   return {
     meta: {
       eventId: String(eventId),
@@ -651,7 +676,8 @@ export async function buildStructure(eventId, { myId, agePrefix = '10', division
       division: divs.map(d => d.name).join(' / '),
       divisionKey: primary._key,
       divisionIds: divs.map(d => d._key),
-      schedulePending: !poolRounds.length && !bracketRounds.length,
+      schedulePending,
+      ...(schedulePending ? { registeredTeams:[...registered.values()] } : {}),
       sourceUrl: `https://norcalusasoftball.com/pages/event/${eventId}`,
       dates: dateList,
       bracketDate: dateList[dateList.length - 1] || null,

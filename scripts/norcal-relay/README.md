@@ -1,6 +1,6 @@
 # Optional NorCal relay
 
-With both relay variables unset, functions read NorCal directly. The optional Cloudflare Worker in `worker.mjs` accepts authenticated GET requests for the specific NorCal API paths used by detection, setup, team profiles and score polling. It rejects query strings, unknown paths, redirects and non-JSON upstream responses, never forwards the incoming Authorization header to NorCal, and does not cache tournament data. It waits at most 7 seconds for NorCal, less than any caller's own timeout.
+With both relay variables unset, functions read NorCal directly. The optional Cloudflare Worker in `worker.mjs` accepts authenticated GET requests for the specific NorCal API paths used by detection, setup, team profiles and score polling. It rejects query strings, unknown paths, redirects and non-JSON upstream responses, never forwards the incoming Authorization header to NorCal, and does not cache tournament data. Deploy the updated Worker before the Netlify changes that read registered teams: its endpoint allowlist must include `EP/divisionTeams-v2.0/{divisionId}`. It waits at most 7 seconds for NorCal, less than any caller's own timeout.
 
 1. Choose a unique Worker name in `wrangler.jsonc` and review the region setting. Deploy from this directory with `npx wrangler deploy`; Netlify deploys do not deploy this Worker or its placement. The Worker rejects requests until configured.
 2. Generate a random secret of at least 32 characters and save it as the Worker's encrypted secret binding `RELAY_SECRET`.
