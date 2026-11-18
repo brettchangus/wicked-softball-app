@@ -3,6 +3,7 @@
 // `completed` transition. Used by check-scores.js (cron, window-gated) and admin.js
 // (manual "pull scores now", forced). Lives under lib/ so esbuild bundles it without
 // registering its own endpoint. Caller decides whether to run; this never checks the date window.
+import { fetchNorcalJson } from './norcal-http.js';
 import { teamPlacement } from './tm-placement.js';
 import { getStore } from '@netlify/blobs';
 import webpush from 'web-push';
@@ -17,7 +18,7 @@ import { loadTeamDisplay } from './team-display.js';
 
 const POOL_API    = (roundKey, n) => `https://norcalusasoftball.com/api/v1/EP/poolDisplay/false/${roundKey}/${n}/0`;
 const BRACKET_API = (id) => `https://norcalusasoftball.com/api/v1/EP/Round/bracket/${id}/false`;
-const fetchJson = async (url) => (await fetch(url, { signal: AbortSignal.timeout(8000) })).json();
+const fetchJson = url => fetchNorcalJson(url, { timeoutMs:8000 });
 const isFinal = st => st === 'completed' || st === 'won' || st === 'lost';
 const WINDOW_MS = 15 * 60 * 1000;
 

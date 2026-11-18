@@ -8,16 +8,13 @@
 //   poolDisplay/false/{poolRoundKey}/{n}/0 -> one pool's standings + schedule (per poolNo)
 //   header4EP/{publicEventId}              -> event display name
 // Plus the team endpoint (NOT under EP/): api/v1/Team/{id} -> apex (season record + rank + class).
+import { fetchNorcalJson } from './norcal-http.js';
 import { SETUP_VERSION } from './tournament.js';
 import { classCode, divisionAges, divisionMatchesAge, divisionLevel, parseAge, teamClassAge, teamClassLevel } from './divisions.js';
 
 const API = 'https://norcalusasoftball.com/api/v1/EP';
 
-async function j(url) {
-  const r = await fetch(url, { signal: AbortSignal.timeout(12000) });
-  if (!r.ok) throw new Error(`${r.status} ${url}`);
-  return r.json();
-}
+const j = fetchNorcalJson;
 
 // Wicked's season-wide record + CA-NorCal rank, from the team endpoint (api/v1/Team/{id},
 // NOT under EP/). `apex` is available year-round and updates after every game — so it

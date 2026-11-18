@@ -105,6 +105,7 @@ Scouting reports are generated or refreshed manually in `/admin`; the GameChange
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Enable web push. The private key must remain in the site's environment. |
 | `NOTIFY_SECRET` | Protects notification and refresh endpoints; falls back to `SETUP_SECRET`. `/notify` also accepts the admin page's credential (`ADMIN_SECRET`, or `SETUP_SECRET` when it is unset) for broadcasts. |
 | `ANTHROPIC_API_KEY` | Enables the optional chat assistant. |
+| `NORCAL_RELAY_URL`, `NORCAL_RELAY_SECRET` | Optional [authenticated NorCal relay](scripts/norcal-relay/README.md). Configure both server-side or leave both unset. |
 | `GEOCODE_USER_AGENT` | Identifies venue-coordinate lookups to OpenStreetMap Nominatim. |
 
 For `GEOCODE_USER_AGENT`, use a stable app name and contact URL or email, such as `WickedSoftballApp/1.0 (https://example.com)`. Geocoding runs during tournament setup or rebuilds, not on every page view. Follow Nominatim's [public service policy](https://operations.osmfoundation.org/policies/nominatim/).

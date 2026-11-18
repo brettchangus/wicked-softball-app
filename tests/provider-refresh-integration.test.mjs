@@ -106,6 +106,13 @@ test('an override saved while the score check moves another one is kept', async 
 });
 
 test('Re-run setup that removes NorCal games re-reads finished pools, so their standings drop them', async t => {
+  const priorRelay = [process.env.NORCAL_RELAY_URL, process.env.NORCAL_RELAY_SECRET];
+  process.env.NORCAL_RELAY_URL = 'https://relay.example'; process.env.NORCAL_RELAY_SECRET = 'test-polling-secret';
+  t.after(() => {
+    for (const [i, key] of ['NORCAL_RELAY_URL', 'NORCAL_RELAY_SECRET'].entries()) {
+      if (priorRelay[i] === undefined) delete process.env[key]; else process.env[key] = priorRelay[i];
+    }
+  });
   const admin = (await import('../netlify/functions/admin.js')).default;
   const {ensureScopedModel,readSeason,writeSeason} = await import('../netlify/functions/lib/snapshot.js');
   const {buildProviderStructure} = await import('../netlify/functions/lib/providers.js');
@@ -121,8 +128,9 @@ test('Re-run setup that removes NorCal games re-reads finished pools, so their s
   let games = [final('p1',1,MY_ID,'Example Stars','b2','B Team',5,1),final('p2',2,'b2','B Team',MY_ID,'Example Stars',3,2)];
   let standings = [{teamID:MY_ID,team:'Example Stars',record:'1-1'},{teamID:'b2',team:'B Team',record:'1-1'}];
   const division = {_key:'div10',name:'10U',rounds:[{_key:'pool-r',type:'pool',name:'Pool Play',pools:[{}]}]};
-  t.mock.method(globalThis,'fetch',async url => {
-    if (new URL(url).hostname !== 'norcalusasoftball.com') return new Response('Forbidden', {status:403});
+  t.mock.method(globalThis,'fetch',async (url, init) => {
+    assert.equal(new URL(url).hostname, 'relay.example');
+    assert.equal(init.headers.Authorization, 'Bearer test-polling-secret');
     const fixture = router({'info-v3.0':common([division]),'header4EP':{name:'Fixture Classic'},'poolDisplay/false/pool-r/1/0':pool(1,games,standings)});
     return {ok:true,json:async () => fixture(String(url))};
   });
