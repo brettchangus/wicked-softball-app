@@ -296,6 +296,7 @@ body.season-over #standingsCard{display:none!important;}
 .nxt-weather-row{display:flex;align-items:center;gap:6px;}
 .nxt-weather-row[hidden]{display:none!important;}
 .nxt-weather-temp{font-size:14px;font-weight:800;line-height:1;}
+.nxt-weather-temp .nxt-venue-name{display:block;line-height:normal;}
 .nxt-weather-icon{font-size:26px;line-height:1;}
 .nxt-weather-icon .nxt-link{text-decoration: none;}
 .nxt-weather-wind{font-size:11px;opacity:.65;margin-top:2px;}
@@ -1853,7 +1854,7 @@ async function fetchWeather(game, slot = null) {
     if (slot) el.row.dataset.wxRetry = '1'; else window._wxKey = null;
     el.row.hidden = false;
     el.icon.innerHTML = '<i class="fa-solid fa-sun nxt-weather-placeholder" role="img" aria-label="Forecast not yet available" title="Forecast not yet available"></i>';
-    el.temp.textContent = '';
+    el.temp.innerHTML = '<span class="nxt-venue-name">Forecast not yet available</span>';
     el.wind.textContent = '';
   }
 }

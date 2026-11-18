@@ -646,6 +646,7 @@ test('an out-of-range forecast shows a sun placeholder and clears the fetch key 
   await fetchWeather({ day:'2026-09-19' });
   assert.equal(els.wxRow.hidden, false);
   assert.match(els.wxIcon.innerHTML, /aria-label="Forecast not yet available"/);
+  assert.match(els.wxTemp.innerHTML, /class="nxt-venue-name">Forecast not yet available<\/span>/);
   assert.equal(els.wxWind.textContent, '');
   assert.equal(globals.window._wxKey, null);
 });
