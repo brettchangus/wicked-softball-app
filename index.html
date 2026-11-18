@@ -302,6 +302,12 @@ body.season-over #standingsCard{display:none!important;}
 .nxt-weather-wind{font-size:11px;opacity:.65;margin-top:2px;}
 .nxt-logo{width:35px;height:35px;object-fit:contain;flex-shrink:0;}
 .nxt-badge{width:35px;height:35px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:15px;font-family:"Playball",Georgia,serif;color:#fff;flex-shrink:0;}
+.tbd-badge{overflow:hidden;}
+.tbd-dot{animation:tbdDot 1.4s ease-in-out infinite;}
+.tbd-glow{transform-box:fill-box;transform-origin:center;animation:tbdGlow 1.6s ease-in-out infinite;}
+@keyframes tbdDot{0%,100%{opacity:.25}50%{opacity:1}}
+@keyframes tbdGlow{0%,100%{transform:scale(.72)}50%{transform:scale(1.12)}}
+@media(prefers-reduced-motion:reduce){.tbd-dot,.tbd-glow{animation:none;}}
 .nxt-link{color:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:2px;text-decoration-color:rgba(255,255,255,.4);cursor:pointer;}
 /* Phone portrait: field + weather below the full-width team rows. */
 @media(max-width:600px) and (orientation:portrait){
@@ -1457,12 +1463,20 @@ function nextTeamRowHtml(teamId, teamName, nameHtml = null, projected = false, r
   const name = nameHtml || (teamId
     ? `<a class="nxt-link" onclick="showTeam(${jsArg(teamId)})">${displayTeamName(teamName, teamId)}</a>`
     : historyEsc(teamName || 'TBD'));
-  const badge = teamId ? teamBadgeHTML(teamId, teamName) : '<div class="nxt-badge" style="background:#6b7280">?</div>';
+  const badge = teamId ? teamBadgeHTML(teamId, teamName) : tbdBadgeHtml();
   const wl = projected ? '<span class="nxt-proj">proj.</span>'
     : record ? `${record.w}–${record.l}${record.t ? `–${record.t}` : ''}` : '—';
   return badge + `<div class="nxt-team-info">${nextTeamNameHtml(name, teamId, teamName)}</div>
     <span class="nxt-record" aria-label="Tournament record">${wl}</span>
     <span class="nxt-record nxt-gc-record">${teamId ? gameChangerRecordHtml(teamId) : '—'}</span>`;
+}
+// Opponent-TBD badge: a home plate with "waiting" dots by default, a reindeer
+// for tournaments played in December. Inline SVG scales with .nxt-badge.
+const TBD_BADGE_PLATE = '<svg viewBox="0 0 35 35" width="100%" height="100%" aria-hidden="true"><rect width="35" height="35" rx="5" fill="#374151"/><path d="M8.5 8.5H26.5V19L17.5 27.5 8.5 19Z" fill="#f3f4f6"/><circle class="tbd-dot" cx="13.3" cy="15.5" r="1.7" fill="#374151"/><circle class="tbd-dot" cx="17.5" cy="15.5" r="1.7" fill="#374151" style="animation-delay:.2s"/><circle class="tbd-dot" cx="21.7" cy="15.5" r="1.7" fill="#374151" style="animation-delay:.4s"/></svg>';
+const TBD_BADGE_REINDEER = '<svg viewBox="0 0 35 35" width="100%" height="100%" aria-hidden="true"><rect width="35" height="35" rx="5" fill="#14532d"/><path d="M13 12.5 10 5M11.2 8.2 7 7.2M10.4 6.2 9 3.6M22 12.5 25 5M23.8 8.2 28 7.2M24.6 6.2 26 3.6" stroke="#ca8a04" stroke-width="1.8" stroke-linecap="round" fill="none"/><ellipse cx="10" cy="15.5" rx="2.6" ry="1.4" fill="#92400e" transform="rotate(-25 10 15.5)"/><ellipse cx="25" cy="15.5" rx="2.6" ry="1.4" fill="#92400e" transform="rotate(25 25 15.5)"/><ellipse cx="17.5" cy="20" rx="7" ry="8.3" fill="#92400e"/><ellipse cx="17.5" cy="25" rx="4.6" ry="3.6" fill="#c9965f"/><circle cx="14.6" cy="18" r="1.15" fill="#1f2937"/><circle cx="20.4" cy="18" r="1.15" fill="#1f2937"/><circle class="tbd-glow" cx="17.5" cy="23.4" r="3.6" fill="#ef4444" opacity=".35"/><circle cx="17.5" cy="23.4" r="2.3" fill="#ef4444"/><circle cx="16.8" cy="22.7" r=".6" fill="#fecaca"/></svg>';
+function tbdBadgeHtml() {
+  const december = (TOURNAMENT.dates || []).some(d => String(d).slice(5, 7) === '12');
+  return `<div class="nxt-badge tbd-badge" title="Opponent to be determined">${december ? TBD_BADGE_REINDEER : TBD_BADGE_PLATE}</div>`;
 }
 function displayTeamName(name, teamId) {
   return historyEsc(TEAM_DISPLAY[teamId]?.name || splitRosterName(name).team);
