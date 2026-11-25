@@ -84,11 +84,13 @@ test('Next Game renders both record columns and links only the GC record',()=>{
   const name=client('nextTeamNameHtml',{gameChangerLocationHtml:()=>'',gameChangerLinkHtml:()=>{throw Error('obsolete inline GC logo');}});
   const render=client('nextTeamRowHtml',{
     teamRecords:{ours:{w:2,l:0,t:1}},jsArg:JSON.stringify,displayTeamName:String,historyEsc:String,
-    teamBadgeHTML:()=>'<img class="nxt-logo">',nextTeamNameHtml:name,gameChangerRecordHtml:records
+    teamBadgeHTML:()=>'<img class="nxt-logo">',tbdBadgeHtml:()=>'<div class="tbd-badge"></div>',
+    nextTeamNameHtml:name,gameChangerRecordHtml:records
   });
   const row=render('ours','Our team');
   assert.match(row,/2–0–1/);assert.match(row,/nxt-gc-record.*href="https:\/\/web.gc.com\/teams\/example\/team"/s);
   assert.match(row,/24–8–1/);assert.doesNotMatch(row,/gc-team-link/);
   assert.match(render('ours','Our team',null,true),/proj./);
   assert.equal((render(null,'TBD').match(/—/g)||[]).length,2);
+  assert.match(render(null,'TBD'),/^<div class="tbd-badge">/);assert.doesNotMatch(render(null,'TBD'),/nxt-logo/);
 });
