@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p ../../src/tsconfig.json"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.54.0",

@@ -15,6 +15,10 @@ The server renders the real dashboard using only fictional identities, players, 
 
 When editing an existing file, preserve whether it ends with a newline. Leave changes uncommitted and unpushed unless the user explicitly requests otherwise.
 
+# Homerun Derby
+
+The game lives in `src/minigame/minigame.ts`, with styles in `assets/minigame.css`. After editing anything under `src/`, run `node scripts/build-frontend.mjs` to regenerate the committed `assets/minigame.js`; `--check` only reports stale outputs. `npm run typecheck --prefix netlify/functions` also checks `src/tsconfig.json`.
+
 ## Code review
 
 - **Always state each finding's severity in the review report.** Label every listed finding (e.g. Critical / High / Medium / Low) and keep the list ordered most severe first.

@@ -1,0 +1,339 @@
+/* MINI GAME — retro home-run-derby batting game (#mgFooter launcher/#mgOverlay). Pure CSS/SVG,
+   no canvas: field is inline SVG, players are char-grid pixel sprites (mgSpriteSvg in the JS —
+   batter has 3 swing frames toggled by .mg-swung). Press Start 2P for HUD/labels, the existing
+   self-hosted dot-matrix font for countdown digits + the HR scoreboard number. All selectors
+   prefixed .mg-. */
+.mg-footer{display:flex;justify-content:center;padding:30px 0 22px;}
+.mg-footer-ball-btn{background:none;border:none;cursor:pointer;padding:8px;display:flex;flex-direction:column;align-items:center;gap:6px;}
+.mg-footer-ball{position:relative;width:54px;height:54px;display:block;}
+.mg-footer-ball::before{content:'';position:absolute;width:6px;height:6px;box-shadow:
+12px 0px 0 0 #000,
+      18px 0px 0 0 #000,
+      24px 0px 0 0 #000,
+      30px 0px 0 0 #000,
+      36px 0px 0 0 #000,
+      6px 6px 0 0 #000,
+      42px 6px 0 0 #000,
+      0px 12px 0 0 #000,
+      48px 12px 0 0 #000,
+      0px 18px 0 0 #000,
+      48px 18px 0 0 #000,
+      0px 24px 0 0 #000,
+      48px 24px 0 0 #000,
+      0px 30px 0 0 #000,
+      48px 30px 0 0 #000,
+      0px 36px 0 0 #000,
+      48px 36px 0 0 #000,
+      6px 42px 0 0 #000,
+      42px 42px 0 0 #000,
+      12px 48px 0 0 #000,
+      18px 48px 0 0 #000,
+      24px 48px 0 0 #000,
+      30px 48px 0 0 #000,
+      36px 48px 0 0 #000,
+      12px 6px 0 0 #f6e02c,
+      24px 6px 0 0 #f6e02c,
+      36px 6px 0 0 #f6e02c,
+      6px 12px 0 0 #f6e02c,
+      18px 12px 0 0 #f6e02c,
+      24px 12px 0 0 #f6e02c,
+      30px 12px 0 0 #f6e02c,
+      42px 12px 0 0 #f6e02c,
+      6px 18px 0 0 #f6e02c,
+      18px 18px 0 0 #f6e02c,
+      24px 18px 0 0 #f6e02c,
+      30px 18px 0 0 #f6e02c,
+      42px 18px 0 0 #f6e02c,
+      6px 24px 0 0 #f6e02c,
+      18px 24px 0 0 #f6e02c,
+      24px 24px 0 0 #f6e02c,
+      30px 24px 0 0 #f6e02c,
+      42px 24px 0 0 #f6e02c,
+      6px 30px 0 0 #f6e02c,
+      18px 30px 0 0 #f6e02c,
+      24px 30px 0 0 #f6e02c,
+      30px 30px 0 0 #f6e02c,
+      42px 30px 0 0 #f6e02c,
+      6px 36px 0 0 #f6e02c,
+      18px 36px 0 0 #f6e02c,
+      24px 36px 0 0 #f6e02c,
+      30px 36px 0 0 #f6e02c,
+      42px 36px 0 0 #f6e02c,
+      12px 42px 0 0 #f6e02c,
+      24px 42px 0 0 #f6e02c,
+      36px 42px 0 0 #f6e02c,
+      18px 6px 0 0 var(--red),
+      30px 6px 0 0 var(--red),
+      12px 12px 0 0 var(--red),
+      36px 12px 0 0 var(--red),
+      12px 18px 0 0 var(--red),
+      36px 18px 0 0 var(--red),
+      12px 24px 0 0 var(--red),
+      36px 24px 0 0 var(--red),
+      12px 30px 0 0 var(--red),
+      36px 30px 0 0 var(--red),
+      12px 36px 0 0 var(--red),
+      36px 36px 0 0 var(--red),
+      18px 42px 0 0 var(--red),
+      30px 42px 0 0 var(--red);
+}
+.mg-footer-ball-btn:hover .mg-footer-ball{animation:mgBallBob .6s ease infinite;}
+.mg-footer-shadow{width:32px;height:7px;border-radius:50%;background:rgba(0,0,0,.22);}
+@keyframes mgBallBob{0%,100%{transform:translateY(0);}50%{transform:translateY(-5px);}}
+#mgOverlay{position:fixed;inset:0;z-index:9999;display:none;flex-direction:column;background:#1a1a2e;}
+#mgOverlay.open{display:flex;}
+.mg-head{background:#0f0f1e;color:#fff;padding:12px 14px;display:flex;align-items:center;gap:8px;border-bottom:3px solid #ffd700;flex-shrink:0;}
+.mg-head .mg-title{flex:1;font-family:'Press Start 2P',monospace;font-size:12px;}
+.mg-head button{-webkit-appearance:none;appearance:none;background:rgba(255,255,255,.15);border:none;color:#fff;width:30px;height:30px;padding:0;border-radius:0;box-shadow:none;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.mg-head button:hover{background:rgba(255,255,255,.3);}
+.mg-head button[hidden]{display:none;}
+#mgPauseBtn{font-size:0;}
+#mgPauseBtn::before{content:"";width:12px;height:14px;background:linear-gradient(to right,currentColor 0 4px,transparent 4px 8px,currentColor 8px 12px);}
+#mgPauseBtn[aria-label="Resume game"]::before{width:0;height:0;background:none;border-top:7px solid transparent;border-bottom:7px solid transparent;border-left:11px solid currentColor;transform:translateX(1px);}
+#mgOverlay.mg-paused #mgContent{filter:brightness(.65);pointer-events:none;}
+#mgContent{--mg-field-width:min(420px,calc(100vw - 28px));--mg-scale:1;--mg-arc-scale:1;flex:1;min-height:0;overflow-y:auto;padding:18px 14px;display:flex;flex-direction:column;align-items:center;color:#fff;font-family:'Press Start 2P',monospace;}
+.mg-screen-title{font-size:13px;color:#ffd700;margin-bottom:14px;text-align:center;text-shadow:2px 2px 0 #000;}
+.mg-btn{font-family:'Press Start 2P',monospace;background:#ffd700;color:#1a1a2e;border:3px solid #fff;border-radius:0;padding:12px 18px;font-size:12px;cursor:pointer;box-shadow:3px 3px 0 #000;}
+.mg-btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 #000;}
+.mg-btn:active{transform:translate(1px,1px);box-shadow:1px 1px 0 #000;}
+.mg-btn-sm{font-size:10px;padding:8px 12px;}
+.mg-link{font-family:'Press Start 2P',monospace;color:#ffd700;font-size:10px;text-decoration:underline;cursor:pointer;margin-top:12px;background:none;border:none;}
+/* ---- startup title screen (Baseball-Stars-style WICKED HOME RUN DERBY, Wicked red/gold) ---- */
+#mgContent.mg-startup{background:#0c0c10;background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.04) 0 6px,transparent 6px 12px);}
+.mg-title-stars{display:flex;justify-content:center;gap:6px;font-size:12px;letter-spacing:2px;color:#ffd23a;margin-bottom:8px;}
+.mg-title-wrap{text-align:center;margin-bottom:6px;}
+.mg-tw{font-family:'Press Start 2P',monospace;font-size:40px;letter-spacing:2px;color:#e23b3b;line-height:1;text-shadow:0 3px 0 #7d1414,0 6px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,3px 8px 6px rgba(0,0,0,.6);}
+.mg-ts{font-family:'Press Start 2P',monospace;font-size:16px;letter-spacing:1px;color:#ffd23a;margin-top:12px;text-shadow:0 2px 0 #9a7400,0 4px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000;}
+.mg-tbanner{display:inline-block;margin-top:14px;background:#f3ead0;border:3px solid #000;border-radius:20px;padding:3px 18px 6px;box-shadow:3px 3px 0 rgba(0,0,0,.5);}
+.mg-tbanner span{font-family:'Playball',cursive;font-size:24px;color:#b3121b;line-height:1;}
+.mg-tw-sm{font-size:24px;}.mg-ts-sm{font-size:11px;margin-top:8px;}
+.mg-title-strip{display:flex;justify-content:center;gap:8px;margin:6px 0 2px;}
+.mg-tpanel{width:88px;height:98px;border:3px solid #ffd23a;background:#26262f;overflow:hidden;position:relative;}
+.mg-title-copy{text-align:center;font-family:'Press Start 2P',monospace;font-size:6px;line-height:1.8;color:#ffd23a;opacity:.8;margin-top:12px;}
+/* girl batter figure (div sprite, black Wicked uniform) */
+.mgb-batter{position:absolute;left:50%;bottom:3px;transform:translateX(-50%);width:56px;height:92px;}
+.mgb-pony{position:absolute;left:9px;top:10px;width:12px;height:26px;background:#6b4423;border:2px solid #000;border-radius:6px 2px 8px 8px;transform:rotate(8deg);}
+.mgb-helmet{position:absolute;left:14px;top:2px;width:30px;height:20px;background:#1a1a1a;border:2px solid #000;border-radius:14px 14px 0 0;}
+.mgb-brim{position:absolute;left:38px;top:14px;width:14px;height:6px;background:#1a1a1a;border:2px solid #000;border-radius:0 3px 3px 0;}
+.mgb-head{position:absolute;left:17px;top:13px;width:24px;height:22px;background:#f1c27d;border:2px solid #000;border-radius:10px;}
+.mgb-eye{position:absolute;left:33px;top:21px;width:4px;height:5px;background:#1a1a1a;border-radius:50%;}
+.mgb-body{position:absolute;left:13px;top:33px;width:32px;height:30px;background:#1a1a1a;border:2px solid #000;border-radius:8px 8px 5px 5px;}
+.mgb-armback{position:absolute;left:6px;top:34px;width:14px;height:8px;background:#f1c27d;border:2px solid #000;border-radius:5px;transform:rotate(-25deg);}
+.mgb-armfront{position:absolute;left:30px;top:30px;width:16px;height:8px;background:#f1c27d;border:2px solid #000;border-radius:5px;transform:rotate(-40deg);}
+.mgb-bat{position:absolute;left:40px;top:-6px;width:9px;height:48px;background:linear-gradient(to top,#7a5a2a,#d9c08a);border:2px solid #000;border-radius:4px;transform-origin:bottom center;transform:rotate(38deg);}
+.mgb-legL{position:absolute;left:16px;top:60px;width:11px;height:26px;background:#e9e9ef;border:2px solid #000;border-radius:4px;transform:rotate(8deg);}
+.mgb-legR{position:absolute;left:30px;top:60px;width:11px;height:26px;background:#e9e9ef;border:2px solid #000;border-radius:4px;transform:rotate(-10deg);}
+.mgb-shoeL{position:absolute;left:14px;top:83px;width:15px;height:8px;background:#1a1a1a;border:2px solid #000;border-radius:4px;}
+.mgb-shoeR{position:absolute;left:31px;top:84px;width:15px;height:8px;background:#1a1a1a;border:2px solid #000;border-radius:4px;}
+.mg-name-input{font-family:'Press Start 2P',monospace;font-size:13px;padding:10px;border:3px solid #fff;border-radius:0;background:#0f0f1e;color:#fff;width:100%;max-width:280px;text-align:center;margin-bottom:18px;}
+.mg-name-input:focus{outline:2px solid #ffd700;}
+.mg-roster-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;width:100%;max-width:400px;margin:14px 0;}
+.mg-roster-btn{font-family:'Press Start 2P',monospace;font-size:11px;line-height:1.6;background:#3cb043;color:#fff;border:3px solid #fff;border-radius:0;padding:8px 10px;cursor:pointer;box-shadow:2px 2px 0 #000;display:flex;align-items:center;justify-content:flex-start;gap:8px;min-width:0;text-align:left;}
+.mg-roster-btn:hover{background:#4ec455;}
+.mg-roster-sprite{width:32px;flex:0 0 32px;filter:drop-shadow(1px 2px 0 rgba(0,0,0,.55));}
+.mg-roster-sprite svg{display:block;width:100%;height:auto;}
+.mg-roster-name{min-width:0;}
+.mg-roster-btn.mg-past{background:#2b2310;border-color:#ffd23a;color:#ffe9a0;}
+.mg-roster-btn.mg-past:hover{background:#3d3215;}
+/* team picker (◀ TEAM ▶) on the batter screen; a completed season's plate is gold */
+.mg-team-label{font-size:9px;color:#c9c9d6;margin-top:16px;margin-bottom:8px;}
+.mg-team-picker{display:flex;align-items:center;gap:8px;width:100%;max-width:400px;}
+.mg-team-arrow{font-family:'Press Start 2P',monospace;flex:0 0 44px;width:44px;height:58px;padding:0;background:#ffd700;color:#1a1a2e;border:3px solid #fff;border-radius:0;box-shadow:2px 2px 0 #000;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.mg-team-arrow:active{transform:translate(1px,1px);box-shadow:1px 1px 0 #000;}
+.mg-team-plate{flex:1;min-width:0;height:58px;box-sizing:border-box;padding:0 8px;background:#0f0f1e;color:#fff;border:3px solid #fff;box-shadow:2px 2px 0 #000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;}
+.mg-team-plate.mg-past{background:#ffd700;color:#1a1a2e;}
+.mg-team-name,.mg-team-season{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.mg-team-name{font-size:12px;}
+.mg-team-season{font-size:9px;}
+.mg-team-dots{display:flex;gap:8px;margin-top:10px;}
+.mg-team-dot{width:10px;height:10px;box-sizing:border-box;border:2px solid #ffd23a;}
+.mg-team-dot.on{background:#ffd23a;}
+@media (max-width:600px){
+  .mg-roster-btn{font-size:13px;gap:6px;padding-left:8px;padding-right:8px;}
+}
+.mg-field{position:relative;width:var(--mg-field-width);max-width:100%;aspect-ratio:100/110;margin:10px auto;background:#3cb043;border:3px solid #000;overflow:hidden;flex-shrink:0;}
+.mg-field-svg{position:absolute;inset:0;width:100%;height:100%;display:block;}
+.mg-pitcher,.mg-outfielder,.mg-batter{position:absolute;line-height:1;filter:drop-shadow(1px 2px 0 rgba(0,0,0,.55));z-index:2;}
+.mg-pitcher{left:50%;top:64%;transform:translate(-50%,-78%);width:calc(34px * var(--mg-scale));}
+.mg-pitcher svg,.mg-outfielder svg{display:block;width:100%;height:auto;}
+.mg-outfielder{width:calc(27px * var(--mg-scale));transform:translate(-50%,-78%);}
+.mg-outfielder.mg-of-left{left:23%;top:39%;}
+.mg-outfielder.mg-of-center{left:50%;top:31%;}
+.mg-outfielder.mg-of-right{left:77%;top:39%;}
+.mg-fielder-label{position:absolute;left:50%;top:110%;transform:translateX(-50%);font-size:calc(7px * var(--mg-scale));line-height:1.3;color:#fff;white-space:nowrap;text-align:center;text-shadow:1px 1px 0 #000;}
+.mg-pitcher .mg-fielder-label{font-size:calc(8px * var(--mg-scale));}
+.mg-def-exit{animation:mgDefExit .7s linear forwards;}
+.mg-def-enter{animation:mgDefEnter .9s linear both;}
+@keyframes mgDefExit{
+  0%{transform:translate(-50%,-78%);opacity:1;}
+  20%{transform:translate(-50%,-92%);}
+  40%{transform:translate(-50%,-78%);}
+  60%{transform:translate(-50%,-92%);}
+  80%{transform:translate(-50%,-78%);}
+  100%{left:-20%;transform:translate(-50%,-88%);opacity:0;}
+}
+@keyframes mgDefEnter{
+  0%{left:-20%;transform:translate(-50%,-88%);opacity:0;}
+  15%{opacity:1;}
+  25%{transform:translate(-50%,-78%);}
+  45%{transform:translate(-50%,-92%);}
+  65%{transform:translate(-50%,-78%);}
+  85%{transform:translate(-50%,-92%);}
+  100%{transform:translate(-50%,-78%);opacity:1;}
+}
+/* batter = 3 stacked sprite frames (ready/contact/follow); .mg-swung plays them in sequence */
+.mg-batter{left:44%;top:88%;transform:translate(-50%,-82%);width:calc(64px * var(--mg-scale));height:calc(43px * var(--mg-scale));}
+.mg-batter.mg-lefty{left:56%;}   /* lefty bats from the first-base side, mirrored around the plate; her pitch line moves to 52% (inline style) */
+.mg-bframe{position:absolute;left:0;top:0;width:100%;height:auto;display:block;}
+.mg-bf2,.mg-bf3{opacity:0;}
+.mg-batter.mg-swung .mg-bf1{opacity:0;}
+.mg-batter.mg-swung .mg-bf2{animation:mgBatContact .36s linear forwards;}
+.mg-batter.mg-swung .mg-bf3{opacity:1;animation:mgBatFollow .36s linear forwards;}
+@keyframes mgBatContact{0%,25%{opacity:1;}26%,100%{opacity:0;}}
+@keyframes mgBatFollow{0%,25%{opacity:0;}26%,100%{opacity:1;}}
+.mg-batter-label{position:absolute;left:50%;top:108%;transform:translateX(-50%);font-size:calc(9px * var(--mg-scale));line-height:1.6;color:#fff;white-space:nowrap;text-align:center;text-shadow:1px 1px 0 #000;}
+@media (max-width:600px){
+  .mg-fielder-label{font-size:calc(9px * var(--mg-scale));}
+  .mg-pitcher .mg-fielder-label{font-size:calc(10px * var(--mg-scale));}
+  .mg-batter-label{font-size:calc(11px * var(--mg-scale));}
+}
+.mg-ball{position:absolute;left:48%;top:86%;width:calc(13px * var(--mg-scale));height:calc(13px * var(--mg-scale));border-radius:50%;background:radial-gradient(circle at 35% 30%,#fffef0,#e9e44f 70%,#cdbf3a);border:1px solid #b3a82f;transform:translate(-50%,-50%);opacity:0;z-index:3;box-shadow:0 1px 2px rgba(0,0,0,.4);}
+.mg-ball-shadow{position:absolute;left:48%;top:86%;width:calc(12px * var(--mg-scale));height:calc(5px * var(--mg-scale));border-radius:50%;background:rgba(0,0,0,.32);transform:translate(-50%,-50%);opacity:0;z-index:2;}
+.mg-rob-glove{position:absolute;width:11.4px;height:9.4px;background:#9a582d;border:1.4px solid #3b2114;border-radius:55% 45% 48% 52%;z-index:5;transform:translate(-50%,-50%);box-shadow:inset -2px -1.4px 0 #6f391f,1px 1.4px 0 rgba(0,0,0,.35);}
+.mg-rob-glove::before{content:'';position:absolute;left:.7px;top:-4.7px;width:2.7px;height:6.7px;background:#9a582d;border:1.4px solid #3b2114;border-radius:3px 3px 0 0;transform:rotate(-18deg);}
+.mg-rob-glove::after{content:'';position:absolute;right:.7px;top:1.4px;width:4.7px;height:4px;border:.7px solid #d49a62;border-radius:50%;}
+.mg-dumpling-watch{position:absolute;right:3%;top:3%;width:54px;height:54px;object-fit:contain;z-index:6;filter:drop-shadow(0 2px 2px rgba(0,0,0,.45));}
+.mg-bonus-intro{position:absolute;inset:0;z-index:7;background:rgba(8,8,18,.72);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;}
+.mg-bonus-intro img{position:absolute;left:50%;top:19%;width:104px;height:104px;object-fit:contain;transform:translate(-50%,-50%);transition:left .8s ease-in-out,top .8s ease-in-out,width .8s ease-in-out,height .8s ease-in-out;}
+.mg-bonus-copy{margin-top:90px;transition:opacity .35s ease;font-family:'Press Start 2P',monospace;text-shadow:2px 2px 0 #000;}
+.mg-bonus-title{font-size:15px;line-height:1.5;color:#ffd700;}
+.mg-bonus-mult{font-size:13px;color:#fff;margin-top:10px;}
+.mg-bonus-intro.mg-to-corner{background:transparent;pointer-events:none;}
+.mg-bonus-intro.mg-to-corner img{left:91%;top:9%;width:54px;height:54px;}
+.mg-bonus-intro.mg-to-corner .mg-bonus-copy{opacity:0;}
+@keyframes mgDumplingHappy{0%,100%{transform:translate(0,0) rotate(0);}20%{transform:translate(-18px,-14px) rotate(-12deg);}40%{transform:translate(-34px,5px) rotate(10deg);}60%{transform:translate(-12px,18px) rotate(-8deg);}80%{transform:translate(8px,-10px) rotate(12deg);}}
+.mg-dumpling-watch.mg-happy{animation:mgDumplingHappy .7s ease-in-out infinite;}
+@keyframes mgDumplingSad{0%{opacity:1;transform:translateY(0);}45%{opacity:.85;transform:translateY(8px);}100%{opacity:0;transform:translateY(25px);}}
+.mg-dumpling-watch.mg-sad{animation:mgDumplingSad 1.4s ease-in forwards;}
+.mg-stands{position:absolute;top:0;left:0;right:0;height:24%;pointer-events:none;z-index:1;}
+.mg-fan{position:absolute;width:6px;height:8px;}
+.mg-fan::before{content:'';position:absolute;top:0;left:1px;width:4px;height:4px;border-radius:50%;background:var(--hc,#e3b98a);box-shadow:0 0 0 .5px rgba(0,0,0,.3);}
+.mg-fan::after{content:'';position:absolute;top:3px;left:0;width:6px;height:5px;border-radius:2px 2px 0 0;background:var(--fc,#c0392b);}
+.mg-hud{display:flex;justify-content:space-between;align-items:center;width:var(--mg-field-width);max-width:100%;margin:0 auto 6px;background:#0f0f1e;border:2px solid #ffd700;padding:6px 10px;font-size:9px;flex-shrink:0;}
+.mg-hud-counts{display:flex;flex-direction:column;gap:3px;text-align:left;line-height:1;}
+.mg-hud-row{display:flex;gap:9px;align-items:center;min-height:12px;}
+.mg-hud-lbl{color:#aeb0c4;width:24px;line-height:1;}
+.mg-dots{display:inline-flex;align-items:center;font-size:11px;line-height:1;letter-spacing:2px;color:#fff;transform:translateY(-3px);}
+.mg-dots.str{color:#ff6a4d;}
+.mg-hud-name{flex:1;text-align:center;font-size:12px;}
+@media (max-width:600px){.mg-hud-name{font-size:13px;}}
+.mg-hud>div:last-child{display:flex;align-items:center;line-height:1;}
+.mg-hud-hr{display:inline-block;font-family:"Advanced Dot Digital-7",monospace;font-size:18px;line-height:1;color:#ffd700;margin-left:4px;}
+@media (max-width:600px){.mg-hud-hr{transform:translateY(2px);}}
+.mg-swing-wrap{width:var(--mg-field-width);max-width:100%;margin:10px auto 0;text-align:center;flex-shrink:0;}
+.mg-timing-meter{position:relative;height:25px;background:#e98b8b;border:3px solid #fff;box-shadow:3px 3px 0 #000;overflow:hidden;margin-bottom:9px;}
+.mg-timing-meter.mg-timing-idle{opacity:.35;}
+.mg-timing-fill{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,255,255,.22);z-index:4;}
+.mg-timing-meter.go .mg-timing-fill{animation:mgTimingFill var(--meterdur,1330ms) linear forwards;}
+.mg-contact-zone,.mg-hr-zone{position:absolute;top:0;bottom:0;}
+.mg-contact-zone{left:var(--contact-start,70%);width:calc(var(--contact-end,100%) - var(--contact-start,70%));background:#f3c84b;z-index:1;}
+.mg-hr-zone{left:var(--hr-start,81%);width:calc(var(--hr-end,93%) - var(--hr-start,81%));background:#49b95f;z-index:2;}
+.mg-perfect-line{position:absolute;left:var(--perfect,87%);top:0;bottom:0;width:3px;transform:translateX(-50%);background:#fff;box-shadow:0 0 5px rgba(255,255,255,.9);z-index:3;}
+.mg-timing-cursor{position:absolute;left:0;top:50%;width:0;height:0;border-top:8px solid transparent;border-bottom:8px solid transparent;border-left:10px solid #fff;filter:drop-shadow(1px 1px 0 #000);transform:translate(-2px,-50%);z-index:5;}
+.mg-timing-meter.go .mg-timing-cursor{animation:mgTimingCursor var(--meterdur,1330ms) linear forwards;}
+.mg-swing-btn{position:relative;font-family:'Press Start 2P',monospace;font-size:16px;background:var(--red);color:#fff;border:3px solid #fff;padding:15px 30px;min-height:80px;border-radius:10px;cursor:pointer;box-shadow:4px 4px 0 #000;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;width:100%;}
+.mg-swing-btn:disabled{opacity:.45;cursor:default;box-shadow:2px 2px 0 #000;}
+.mg-swing-label{position:relative;}
+@keyframes mgTimingFill{0%{width:0;}100%{width:100%;}}
+@keyframes mgTimingCursor{0%{left:0;}100%{left:100%;}}
+@media (max-width:600px){
+  .mg-swing-btn{padding:13px 24px;}
+  .mg-timing-meter{height:23px;margin-bottom:8px;}
+}
+.mg-countdown-wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.25);z-index:2;}
+.mg-countdown-num{font-family:"Advanced Dot Digital-7",monospace;font-size:64px;color:#fff;text-shadow:0 0 10px rgba(255,255,255,.6);animation:mgCountdownPulse .3s ease;}
+.mg-flash-wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;pointer-events:none;z-index:4;background:rgba(0,0,0,.25);}
+.mg-flash-text{font-family:'Press Start 2P',monospace;font-size:20px;color:#ffd700;text-shadow:2px 2px 0 #000;text-align:center;padding:0 10px;animation:mgFlashIn .35s ease;}
+.mg-flash-text.mg-strike{color:#ff5050;font-size:17px;}
+.mg-flash-text.mg-level{color:#37d6d6;font-size:26px;}
+.mg-flash-sub{font-family:'Press Start 2P',monospace;font-size:10px;color:#fff;text-shadow:1px 1px 0 #000;}
+.mg-flash-sub.mg-flash-streak{color:#ff8c1a;margin-top:1px;}
+.mg-pixel-spark{position:absolute;top:50%;left:50%;width:6px;height:6px;margin:-3px 0 0 -3px;background:#ffd700;opacity:0;will-change:transform,opacity;}
+.mg-out-dot{position:relative;display:inline-block;}
+.mg-out-x{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#ff2b2b;font-family:'Press Start 2P',monospace;font-size:20px;line-height:1;text-shadow:1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000;animation:mgOutXPop .18s ease;pointer-events:none;}
+@keyframes mgOutXPop{0%{transform:translate(-50%,-50%) scale(2.2);opacity:0;}100%{transform:translate(-50%,-50%) scale(1);opacity:1;}}
+.mg-out-dot.mg-out-erasing .mg-out-x{animation:mgOutErase .55s ease forwards;}
+@keyframes mgOutErase{to{opacity:0;}}
+.mg-result-card{text-align:center;margin-top:18px;}
+.mg-result-title{font-size:15px;color:#ffd700;margin-bottom:10px;}
+.mg-result-actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;justify-content:center;}
+/* arcade-style high-score chart */
+.mg-arc{background:#000;border:calc(2px * var(--mg-arc-scale)) solid #2a2a3a;padding:calc(14px * var(--mg-arc-scale)) calc(12px * var(--mg-arc-scale));width:min(calc(420px * var(--mg-arc-scale)),100%);margin:6px auto;font-family:'Press Start 2P',monospace;}
+.mg-arc-bar{font-size:calc(10px * var(--mg-arc-scale));text-align:center;margin-bottom:calc(14px * var(--mg-arc-scale));letter-spacing:calc(1px * var(--mg-arc-scale));}
+.mg-arc-bar .c-cyan{color:#37d6d6;} .mg-arc-bar .c-white{color:#fff;} .mg-arc-bar .c-orange{color:#ff8c1a;}
+.mg-arc-title{font-size:calc(13px * var(--mg-arc-scale));color:#ffd23a;text-align:center;}
+.mg-arc-divider{height:calc(2px * var(--mg-arc-scale));background:linear-gradient(90deg,transparent,#37d6d6,transparent);margin:calc(11px * var(--mg-arc-scale)) 0;}
+.mg-arc-rows{display:flex;flex-direction:column;gap:calc(10px * var(--mg-arc-scale));align-items:center;}
+.mg-arc-viewport{height:calc(350px * var(--mg-arc-scale));overflow:hidden;scroll-behavior:auto;}
+.mg-arc-row{display:grid;grid-template-columns:22fr 42fr 8fr 112fr 112fr;column-gap:calc(12px * var(--mg-arc-scale));align-items:center;font-size:calc(10px * var(--mg-arc-scale));width:calc(344px * var(--mg-arc-scale));max-width:100%;height:calc(14px * var(--mg-arc-scale));}
+.mg-arc-rank{text-align:right;}
+.mg-arc-score{color:#ff8c1a;text-align:right;}
+.mg-arc-sep{color:#7a7a8a;text-align:center;}
+.mg-arc-name{color:#6dff6d;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.mg-arc-bat{color:#2f9e7f;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.mg-arc-row.mine{outline:calc(2px * var(--mg-arc-scale)) solid rgba(255,255,255,.4);outline-offset:calc(4px * var(--mg-arc-scale));}
+.mg-arc-empty{font-size:10px;color:#7a7a8a;text-align:center;padding:10px 0;}
+.mg-arc-empty-row{opacity:.35;}
+.mg-arc-note{font-size:calc(9px * var(--mg-arc-scale));color:#fff;text-align:center;margin-top:calc(13px * var(--mg-arc-scale));line-height:1.4;}
+#mgContent .mg-arc~.mg-result-actions{gap:calc(10px * var(--mg-arc-scale));margin-top:calc(16px * var(--mg-arc-scale));}
+#mgContent .mg-arc~.mg-result-actions .mg-btn{border-width:calc(3px * var(--mg-arc-scale));padding:calc(12px * var(--mg-arc-scale)) calc(18px * var(--mg-arc-scale));font-size:calc(12px * var(--mg-arc-scale));box-shadow:calc(3px * var(--mg-arc-scale)) calc(3px * var(--mg-arc-scale)) 0 #000;}
+#mgContent .mg-arc~.mg-result-actions .mg-btn-sm{font-size:calc(10px * var(--mg-arc-scale));padding:calc(8px * var(--mg-arc-scale)) calc(12px * var(--mg-arc-scale));}
+@keyframes mgWindup{0%,100%{transform:translate(-50%,-78%) rotate(0deg);}50%{transform:translate(-50%,-78%) rotate(-14deg);}}
+.mg-pitcher.mg-windup{animation:mgWindup .3s ease;}
+@keyframes mgPitchThrow{0%{opacity:1;transform:translate(-50%,-50%) translate(0,calc(-1 * var(--pitchY,120px))) scale(.6);}100%{opacity:1;transform:translate(-50%,-50%) translate(0,0) scale(1.05);}}
+@keyframes mgWhiffDrop{0%{opacity:1;transform:translate(-50%,-50%);}100%{opacity:0;transform:translate(-50%,-50%) translate(0,34px);}}
+.mg-ball.mg-whiff{animation:mgWhiffDrop .4s ease forwards;}
+@keyframes mgBallFlight{0%{transform:translate(-50%,-50%) scale(1);opacity:1;}100%{transform:translate(calc(-50% + var(--bx,0px)),calc(-50% + var(--by,-200px))) scale(.4);opacity:.85;}}
+.mg-ball.mg-flying{animation:mgBallFlight var(--bdur,900ms) ease-out forwards;}
+/* batted-ball arc: linear travel to (--lx,--ly) plus a parabolic hop + scale pop */
+@keyframes mgBallHit{
+  0%{transform:translate(-50%,-50%) translate(calc(var(--lx) * 0.000), calc(var(--ly) * 0.000 - var(--hop) * 0.000)) scale(1.000);opacity:1;}
+  10%{transform:translate(-50%,-50%) translate(calc(var(--lx) * 0.100), calc(var(--ly) * 0.100 - var(--hop) * 0.309)) scale(1.136);opacity:1;}
+  20%{transform:translate(-50%,-50%) translate(calc(var(--lx) * 0.200), calc(var(--ly) * 0.200 - var(--hop) * 0.588)) scale(1.255);opacity:1;}
+  30%{transform:translate(-50%,-50%) translate(calc(var(--lx) * 0.300), calc(var(--ly) * 0.300 - var(--hop) * 0.809)) scale(1.343);opacity:1;}
+  40%{transform:translate(-50%,-50%) translate(calc(var(--lx) * 0.400), calc(var(--ly) * 0.400 - var(--hop) * 0.951)) scale(1.387);opacity:1;}
+  50%{transform:translate(-50%,-50%) translate(calc(var(--lx) * 0.500), calc(var(--ly) * 0.500 - var(--hop) * 1.000)) scale(1.380);opacity:1;}
+  60%{transform:translate(-50%,-50%) translate(calc(var(--lx) * 0.600), calc(var(--ly) * 0.600 - var(--hop) * 0.951)) scale(1.319);opacity:1;}
+  70%{transform:translate(-50%,-50%) translate(calc(var(--lx) * 0.700), calc(var(--ly) * 0.700 - var(--hop) * 0.809)) scale(1.207);opacity:1;}
+  80%{transform:translate(-50%,-50%) translate(calc(var(--lx) * 0.800), calc(var(--ly) * 0.800 - var(--hop) * 0.588)) scale(1.051);opacity:1;}
+  90%{transform:translate(-50%,-50%) translate(calc(var(--lx) * 0.900), calc(var(--ly) * 0.900 - var(--hop) * 0.309)) scale(0.864);opacity:1;}
+  100%{transform:translate(-50%,-50%) translate(calc(var(--lx) * 1.000), calc(var(--ly) * 1.000 - var(--hop) * 0.000)) scale(0.660);opacity:1;}
+}
+.mg-ball.mg-hit{animation:mgBallHit var(--hitdur,1100ms) linear forwards;}
+.mg-ball.mg-ball-hot{background:radial-gradient(circle at 35% 30%,#fff6d0,#ff9d33 65%,#c9560f);border-color:#8a3c0a;box-shadow:0 0 5px 2px rgba(255,140,0,.55),0 1px 2px rgba(0,0,0,.4);}
+.mg-ball.mg-ball-flame{background:radial-gradient(circle at 35% 30%,#fffbe0,#ffb347 55%,#ff4500 85%);border-color:#7a1d00;animation:mgFlameFlicker .45s ease-in-out infinite;}
+@keyframes mgFlameFlicker{0%,100%{box-shadow:0 0 6px 3px rgba(255,140,0,.7),0 0 12px 6px rgba(255,69,0,.4);}50%{box-shadow:0 0 9px 5px rgba(255,200,0,.9),0 0 16px 8px rgba(255,69,0,.6);}}
+.mg-ball.mg-flying.mg-ball-flame{animation:mgBallFlight var(--bdur,900ms) ease-out forwards, mgFlameFlicker .45s ease-in-out infinite;}
+.mg-ball.mg-hit.mg-ball-flame{animation:mgBallHit var(--hitdur,1100ms) linear forwards, mgFlameFlicker .45s ease-in-out infinite;}
+@keyframes mgBallShadowFly{0%{opacity:0;transform:translate(-50%,-50%) scale(.7);}14%{opacity:.30;}100%{opacity:.22;transform:translate(-50%,-50%) translate(var(--lx),var(--ly)) scale(.34);}}
+.mg-ball-shadow.mg-hit{animation:mgBallShadowFly var(--hitdur,1100ms) linear forwards;}
+@keyframes mgFanCheer{0%,100%{transform:translate(0,0) rotate(0deg);}25%{transform:translate(-2px,-6px) rotate(-8deg);}50%{transform:translate(2px,-2px) rotate(6deg);}75%{transform:translate(1px,-7px) rotate(9deg);}}
+@keyframes mgFanCheerAlt{0%,100%{transform:translate(0,0) rotate(0deg);}25%{transform:translate(2px,-5px) rotate(9deg);}50%{transform:translate(-2px,-7px) rotate(-6deg);}75%{transform:translate(-1px,-2px) rotate(-9deg);}}
+.mg-stands.mg-cheer .mg-fan{animation:mgFanCheer .5s ease-in-out infinite;}
+.mg-stands.mg-cheer .mg-fan:nth-child(2n){animation-name:mgFanCheerAlt;animation-duration:.43s;}
+.mg-stands.mg-cheer .mg-fan:nth-child(3n){animation-duration:.58s;}
+@keyframes mgFlashIn{0%{transform:scale(.4);opacity:0;}60%{transform:scale(1.15);opacity:1;}100%{transform:scale(1);opacity:1;}}
+@keyframes mgCountdownPulse{0%{transform:scale(1.5);opacity:0;}100%{transform:scale(1);opacity:1;}}
+@keyframes mgPixelBurst{0%{transform:translate(0,0) scale(1);opacity:1;}100%{transform:translate(var(--dx),var(--dy)) scale(.3);opacity:0;}}
+.mg-pixel-spark.mg-burst{animation:mgPixelBurst .7s ease-out forwards;}
+@media (prefers-reduced-motion: reduce){
+  /* the ball's own animations (pitcher-to-plate throw, whiff drop, and the post-contact
+     flight/landing spot) are core gameplay — the only way to see the pitch, and where a
+     hit ball went — so they're deliberately exempt here. Only purely cosmetic flourishes
+     (pitcher/batter sprite twitches, text pop-in, pixel burst) are suppressed. The brief
+     home-run crowd reaction remains because it is direct result feedback. */
+  .mg-pitcher.mg-windup,.mg-batter.mg-swung .mg-bframe,.mg-flash-text,.mg-countdown-num,.mg-pixel-spark.mg-burst,.mg-footer-ball-btn:hover .mg-footer-ball{animation:none !important;}
+  .mg-ball.mg-ball-flame{animation:none !important;box-shadow:0 0 6px 3px rgba(255,140,0,.55);}
+  .mg-ball.mg-flying.mg-ball-flame{animation:mgBallFlight var(--bdur,900ms) ease-out forwards !important;}
+  .mg-ball.mg-hit.mg-ball-flame{animation:mgBallHit var(--hitdur,1100ms) linear forwards !important;}
+}
