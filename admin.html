@@ -1494,7 +1494,7 @@ function seasonIsComplete() { return ['completed', 'archived'].includes(STATE.se
 function renderArchiveStatus() {
   const completed = seasonIsComplete();
   $('#archiveStatus').innerHTML = completed
-    ? `<b>Completed</b><div class="note">Tournament data is frozen and score polling is stopped. The Homerun Derby remains playable and this season's leaderboard continues to accept new scores.</div>`
+    ? `<b>Completed</b><div class="note">Tournament data is frozen and score polling is stopped. The Homerun Derby remains playable and its scores still go on the shared high-score chart.</div>`
     : '';
   $('#archiveStatus').classList.toggle('hide', !completed);
   $('#archiveSeason').classList.toggle('hide', completed);
@@ -1529,7 +1529,7 @@ $('#seasonRows').addEventListener('click', e => {
 });
 $('#archiveSeason').onclick = async () => {
   if (!await confirmAction('Complete season',
-    "Freeze tournament schedules, results, standings, placements, and final stats? Live tournament polling will stop. The Homerun Derby and this season's high scores will remain live.",
+    "Freeze tournament schedules, results, standings, placements, and final stats? Live tournament polling will stop. The Homerun Derby and its high-score chart will remain live.",
     'Complete season', true)) return;
   await run(async () => { const r=await api('completeSeason'); await loadAll(); return r; },
     r => `Season completed · snapshot v${r.archiveVersion}`);
@@ -2156,7 +2156,7 @@ $('#mgSaveRoster').onclick = async () => {
   if (saved) closeMiniGameEditor();
 };
 $('#opResetHs').onclick = async () => {
-  if (!await confirmAction('Reset high scores', `Permanently clear the Homerun Derby leaderboard for ${mgContextLabel()}? Other teams and seasons keep theirs. This cannot be undone.`, 'Reset scores', true)) return;
+  if (!await confirmAction('Reset high scores', 'Permanently clear the Homerun Derby high-score chart? There is one chart for every team and season, so this clears all of their scores. This cannot be undone.', 'Reset scores', true)) return;
   await run(() => api('resetHighScores'), 'High scores reset');
 };
 $('#opBroadcast').onclick = async () => {

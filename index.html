@@ -814,6 +814,21 @@ a.t-row:hover{background:var(--border);border-radius:6px;}
 .mg-roster-sprite{width:32px;flex:0 0 32px;filter:drop-shadow(1px 2px 0 rgba(0,0,0,.55));}
 .mg-roster-sprite svg{display:block;width:100%;height:auto;}
 .mg-roster-name{min-width:0;}
+.mg-roster-btn.mg-past{background:#2b2310;border-color:#ffd23a;color:#ffe9a0;}
+.mg-roster-btn.mg-past:hover{background:#3d3215;}
+/* team picker (◀ TEAM ▶) on the batter screen; a completed season's plate is gold */
+.mg-team-label{font-size:9px;color:#c9c9d6;margin-top:16px;margin-bottom:8px;}
+.mg-team-picker{display:flex;align-items:center;gap:8px;width:100%;max-width:400px;}
+.mg-team-arrow{font-family:'Press Start 2P',monospace;flex:0 0 44px;width:44px;height:58px;padding:0;background:#ffd700;color:#1a1a2e;border:3px solid #fff;border-radius:0;box-shadow:2px 2px 0 #000;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.mg-team-arrow:active{transform:translate(1px,1px);box-shadow:1px 1px 0 #000;}
+.mg-team-plate{flex:1;min-width:0;height:58px;box-sizing:border-box;padding:0 8px;background:#0f0f1e;color:#fff;border:3px solid #fff;box-shadow:2px 2px 0 #000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;}
+.mg-team-plate.mg-past{background:#ffd700;color:#1a1a2e;}
+.mg-team-name,.mg-team-season{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.mg-team-name{font-size:12px;}
+.mg-team-season{font-size:9px;}
+.mg-team-dots{display:flex;gap:8px;margin-top:10px;}
+.mg-team-dot{width:10px;height:10px;box-sizing:border-box;border:2px solid #ffd23a;}
+.mg-team-dot.on{background:#ffd23a;}
 @media (max-width:600px){
   .mg-roster-btn{font-size:13px;gap:6px;padding-left:8px;padding-right:8px;}
 }
@@ -1506,18 +1521,28 @@ function layoutSignature() {
   return JSON.stringify([TOURNEY_DAYS.map(d => d.date), BRACKET_DAY_KEY, BRACKET_ONLY, MY_POOL, SISTER_POOL,
     POOL_KEYS.map(pk => [pk, POOLS[pk]?.label]), BRACKETS.map(b => [b.level, b.label])]);
 }
-// Homerun Derby roster for this team + season ({name, number, tone, hair, batsL, fieldsL}), from
-// snap.miniGame. Empty hides the game.
-let MINI_GAME_ROSTER = [];
+// Homerun Derby teams the player can bat as, from snap.miniGame: this team + season's roster
+// first, then each completed season's (`pastTeams`, newest first). Each is
+// {key, teamName, seasonName, past, roster:[{name, number, tone, hair, batsL, fieldsL}]}; a team
+// with no players is left out, and no teams at all hides the game.
+let MINI_GAME_TEAMS = [];
 let MINI_GAME_PLAY_ROUTE_OPENED = false;
 function applyMiniGame(snap) {
-  const roster = snap?.miniGame?.roster;
-  MINI_GAME_ROSTER = Array.isArray(roster) ? roster.filter(p => p && p.name) : [];
+  const players = list => Array.isArray(list) ? list.filter(p => p && p.name) : [];
+  const ctx = snap?.context || {};
+  MINI_GAME_TEAMS = [
+    { key:`${ctx.team?.key || APP_CONTEXT.teamKey}/${ctx.season?.key || APP_CONTEXT.seasonKey}`,
+      teamName:ctx.team?.name || APP_CONTEXT.teamName || '', seasonName:ctx.season?.name || APP_CONTEXT.seasonName || '',
+      past:false, roster:players(snap?.miniGame?.roster) },
+    ...(Array.isArray(snap?.miniGame?.pastTeams) ? snap.miniGame.pastTeams : []).map(t => ({
+      key:`${t.teamKey}/${t.seasonKey}`, teamName:t.teamName || '', seasonName:t.seasonName || '', past:true, roster:players(t.roster),
+    })),
+  ].filter(t => t.roster.length);
   const promo = document.getElementById('mgPromoBar');
-  if (promo) promo.hidden = !MINI_GAME_ROSTER.length;
-  if (!MINI_GAME_ROSTER.length && document.getElementById('mgOverlay')?.classList.contains('open'))
+  if (promo) promo.hidden = !MINI_GAME_TEAMS.length;
+  if (!MINI_GAME_TEAMS.length && document.getElementById('mgOverlay')?.classList.contains('open'))
     window.closeMiniGame?.();
-  if (!MINI_GAME_PLAY_ROUTE_OPENED && MINI_GAME_ROSTER.length && MINI_GAME_PLAY_REQUEST) {
+  if (!MINI_GAME_PLAY_ROUTE_OPENED && MINI_GAME_TEAMS.length && MINI_GAME_PLAY_REQUEST) {
     MINI_GAME_PLAY_ROUTE_OPENED = true;
     window.openMiniGame?.();
   }
@@ -5792,10 +5817,14 @@ const QUOTES = [
   }
 
   // ==== MINI GAME ====
-  // Roster comes from the current team + season (MINI_GAME_ROSTER, set by applyMiniGame); each
-  // player carries her jersey number, sprite look (tone/hair), and handedness.
-  const mgRoster = () => MINI_GAME_ROSTER.map(p => p.name);
-  const mgRosterEntry = name => MINI_GAME_ROSTER.find(p => p.name === name) || null;
+  // Roster comes from the team picked on the batter screen (MINI_GAME_TEAMS, set by applyMiniGame;
+  // the first is this team + season); each player carries her jersey number, sprite look
+  // (tone/hair), and handedness. The pick is kept by key so a refresh that reorders the list
+  // doesn't swap teams mid-game.
+  let mgTeamKey = '';
+  const mgTeam = () => MINI_GAME_TEAMS.find(t => t.key === mgTeamKey) || MINI_GAME_TEAMS[0] || { roster:[] };
+  const mgRoster = () => mgTeam().roster.map(p => p.name);
+  const mgRosterEntry = name => mgTeam().roster.find(p => p.name === name) || null;
   const mgNumber = name => { const n = mgRosterEntry(name)?.number; return n === 0 || n ? n : null; };
   const MG_PITCH_DURATION_MS = 704;   // = old level-3 speed (1100 * 0.8^2): start where round 3 used to feel
   const MG_MAX_STRIKES = 3;
@@ -6106,12 +6135,31 @@ const QUOTES = [
   }
 
   // ---- select ----
-  function mgRenderSelect(){
+  // With more than one team, an arcade-style ◀ TEAM ▶ picker sits above the roster: this team +
+  // season first, then each completed season (gold plate + gold roster cards).
+  function mgTeamPickerHtml(){
+    if (MINI_GAME_TEAMS.length < 2) return '';
+    const team = mgTeam(), idx = MINI_GAME_TEAMS.indexOf(team);
+    return `
+      <div class="mg-team-label">SELECT TEAM</div>
+      <div class="mg-team-picker">
+        <button class="mg-team-arrow" data-step="-1" aria-label="Previous team">◀</button>
+        <div class="mg-team-plate${team.past ? ' mg-past' : ''}" aria-live="polite">
+          <span class="mg-team-name">${mgEsc(team.teamName.toUpperCase())}</span>
+          <span class="mg-team-season">${mgEsc(team.seasonName.toUpperCase())}</span>
+        </div>
+        <button class="mg-team-arrow" data-step="1" aria-label="Next team">▶</button>
+      </div>
+      <div class="mg-team-dots" aria-hidden="true">${MINI_GAME_TEAMS.map((_, i) => `<span class="mg-team-dot${i === idx ? ' on' : ''}"></span>`).join('')}</div>`;
+  }
+  function mgRenderSelect(focusStep){
+    const past = mgTeam().past;
     mgContent.innerHTML = `
       ${mgTitleHtml(true)}
-      <div class="mg-screen-title" style="margin-top:14px;">PICK YOUR BATTER</div>
+      ${mgTeamPickerHtml()}
+      <div class="mg-screen-title" style="margin-top:14px;">${past ? 'PICK A LEGEND' : 'PICK YOUR BATTER'}</div>
       <div class="mg-roster-grid">
-        ${mgRoster().map(n => `<button class="mg-roster-btn" data-name="${mgEsc(n)}"><span class="mg-roster-sprite">${mgFielderSpriteHtml(n)}</span><span class="mg-roster-name">${mgEsc(n)}${mgNumber(n) != null ? `<br>#${mgNumber(n)}` : ''}</span></button>`).join('')}
+        ${mgRoster().map(n => `<button class="mg-roster-btn${past ? ' mg-past' : ''}" data-name="${mgEsc(n)}"><span class="mg-roster-sprite">${mgFielderSpriteHtml(n)}</span><span class="mg-roster-name">${mgEsc(n)}${mgNumber(n) != null ? `<br>#${mgNumber(n)}` : ''}</span></button>`).join('')}
       </div>
       <button class="mg-link" id="mgHsLink"><svg class="trophy-icon place-1" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M6 2h12v6c0 3.87-2.69 7-6 7s-6-3.13-6-7V2Z"/><path fill="currentColor" stroke="none" d="M6 4H1v3c0 3.31 2.69 6 6 6v-2a4 4 0 0 1-4-4V6h3V4Zm12 0v2h3v1a4 4 0 0 1-4 4v2c3.31 0 6-2.69 6-6V4h-5Z"/><path fill="currentColor" stroke="none" d="M10 14h4v5h-4zM7 18h10v2H7zM5 20h14v2H5z"/></svg> HIGH SCORES</button>
     `;
@@ -6128,6 +6176,15 @@ const QUOTES = [
       };
     });
     document.getElementById('mgHsLink').onclick = () => mgSetState('highscores', null);
+    mgContent.querySelectorAll('.mg-team-arrow').forEach(btn => {
+      btn.onclick = () => {
+        const n = MINI_GAME_TEAMS.length, step = Number(btn.dataset.step);
+        const i = (MINI_GAME_TEAMS.indexOf(mgTeam()) + step + n) % n;
+        mgTeamKey = MINI_GAME_TEAMS[i].key;
+        mgRenderSelect(step);                 // keep keyboard focus on the arrow just pressed
+      };
+    });
+    if (focusStep) mgContent.querySelector(`.mg-team-arrow[data-step="${focusStep}"]`)?.focus();
   }
 
   // ---- pixel sprites (8-bit girls in red/white/black; char-grid maps -> crisp SVG rects) ----
@@ -7024,14 +7081,12 @@ const QUOTES = [
     mgSetState('countdown');
   }
 
-  // High-score board for this team + season, served from /api/highscores (Netlify Blobs). The board
+  // One high-score chart for every team and season, served from /api/highscores (Netlify Blobs). The board
   // is the single source of truth across all devices; localStorage is only an offline cache/fallback
   // (local `npx serve` dev 404s /api/*, same fallback story as fetchSnapshot()).
   let mgBoard = [];
-  // One board per team + season: the API is scoped by the page's team/season, and the offline
-  // cache is keyed the same way so boards never mix on a shared device.
-  const mgBoardCacheKey = () => contextStorageKey('minigameHighScores');
-  const mgBoardUrl = () => `/api/highscores?${contextQuery(false)}`;
+  const mgBoardCacheKey = () => 'minigameHighScores';
+  const mgBoardUrl = () => '/api/highscores';
   async function mgFetchBoard(){
     try {
       const r = await fetch(mgBoardUrl(), { signal: AbortSignal.timeout(9000), cache: 'no-store' });
@@ -7141,7 +7196,7 @@ const QUOTES = [
     mgStartHighscoreScroll();
   }
 
-  // ---- high scores persistence (per team + season, via /api/highscores) ----
+  // ---- high scores persistence (the one chart, via /api/highscores) ----
   async function mgSaveScore(name, batter, homeRuns){
     try {
       const r = await fetch(mgBoardUrl(), {
@@ -7203,7 +7258,8 @@ const QUOTES = [
   };
 
   window.openMiniGame = function(){
-    if (!MINI_GAME_ROSTER.length) return;   // this team + season has no roster → the game is off
+    if (!MINI_GAME_TEAMS.length) return;   // no team has a roster → the game is off
+    mgTeamKey = '';                         // each visit starts on this team + season
     mgOverlay.classList.add('open');
     if (mgFooter) mgFooter.style.display = 'none';
     const btn = document.getElementById('mgMuteBtn');

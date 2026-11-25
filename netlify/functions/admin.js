@@ -25,10 +25,7 @@ import {
 import { DEFAULT_TEAM_KEY } from './lib/tournament.js';
 import { parseAge } from './lib/divisions.js';
 import { AST_DEFAULT_SEEDING_RULES, normalizeSeedingRules } from './lib/seeding.js';
-import {
-  boardCacheKey, boardKey, effectiveRoster, isDefaultMiniGameContext, LEGACY_BOARD_KEY, normalizeRoster,
-  scorePrefix,
-} from './lib/minigame.js';
+import { effectiveRoster, normalizeRoster } from './lib/minigame.js';
 import { gameChangerOpponents, resolvedGameChangerLinks } from './lib/gamechanger.js';
 import { loadDirectoryMatches, directorySelection, rememberDirectoryLink, deleteDirectoryTeam, seedTeamDirectory, normalizeDirectoryEntry, directoryIdentity, directoryPeriod, invalidateDirectoryContexts } from './lib/team-directory.js';
 import { searchGameChangerTeams } from './lib/gamechanger-search.js';
@@ -970,7 +967,7 @@ export default async function handler(req) {
         // Read-only: any cataloged team's season roster for the editor's import modal.
         return json({ ok:true, roster:effectiveRoster({ teamKey:context.teamKey, seasonKey:context.seasonKey, season }) });
       case 'resetHighScores': {
-        await clearHighScores(context.teamKey, context.seasonKey, { markReset:true });
+        await clearHighScores();
         return await done(scope, { highScoresReset:true, teamKey:context.teamKey, seasonKey:context.seasonKey });
       }
 
@@ -993,16 +990,13 @@ async function done(scope, extra) {
   return json({ ok: true, rev, ...extra });
 }
 
-async function clearHighScores(teamKeyValue, seasonKeyValue, { markReset = false } = {}) {
+// The Homerun Derby has one high-score chart for every team and season, computed from the records
+// in its store (highscores.js), so a reset deletes every one of them, the boards from before
+// there was one chart included.
+async function clearHighScores() {
   const store = getStore('minigame-highscores');
-  const { blobs } = await store.list({ prefix:scorePrefix(teamKeyValue, seasonKeyValue) });
+  const { blobs } = await store.list();
   await Promise.all(blobs.map(blob => store.delete(blob.key)));
-  await store.delete(boardCacheKey(teamKeyValue, seasonKeyValue));
-  if (markReset) await store.setJSON(boardKey(teamKeyValue, seasonKeyValue), []);
-  else await store.delete(boardKey(teamKeyValue, seasonKeyValue));
-  if (!markReset && isDefaultMiniGameContext(teamKeyValue, seasonKeyValue)) {
-    await store.delete(LEGACY_BOARD_KEY);
-  }
 }
 
 function json(o, status = 200) {
@@ -1238,7 +1232,6 @@ async function deleteTeam(body) {
       await deleteArchiveRecord(key, seasonKeyValue, v);
     }
     await deleteSeasonRev(key, seasonKeyValue);
-    await clearHighScores(key, seasonKeyValue);
     await deleteSeasonRecord(key, seasonKeyValue);
   }
   await deleteTeamRecord(key);
@@ -1281,7 +1274,6 @@ async function deleteSeason(body) {
     await deleteArchiveRecord(teamKeyValue, key, v);
   }
   await deleteSeasonRev(teamKeyValue, key);
-  await clearHighScores(teamKeyValue, key);
   await deleteSeasonRecord(teamKeyValue, key);
   delete summary.seasons[key];
   if (summary.defaultSeasonKey === key) {

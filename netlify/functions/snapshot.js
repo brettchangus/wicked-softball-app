@@ -4,11 +4,12 @@
 import {
   readStructure, readResults, readOverrides, readRev, readSeasonArchive, readScopedArchive,
   resolveContext, contextInputFromRequest, mergeSnapshot, readCatalog, readGameChangerRecords, readDirectoryEntries,
+  readSeason,
 } from './lib/snapshot.js';
 import { ordinalSuffix, publicCatalog, seasonIsComplete, withCancelledMeta, withCancelledRows } from './lib/context.js';
 import { verifyArchiveBundle } from './lib/archive.js';
 import { withSeedingRules } from './lib/seeding.js';
-import { effectiveRoster } from './lib/minigame.js';
+import { cachedPastMiniGameTeams, effectiveRoster } from './lib/minigame.js';
 import { seasonRecordWithExternal } from './lib/season-record.js';
 import { mergeRecentResults } from './lib/recent-results.js';
 import { loadDirectoryMatches } from './lib/team-directory.js';
@@ -18,6 +19,9 @@ import { applyTeamDisplay, editedTeamLabels, withRecentResultNames } from './lib
 import { loadHistoryTeamLabels, loadTeamDisplay } from './lib/team-display.js';
 import { listScoutingReports } from './lib/scouting-store.ts';
 import { scoutingReportStaleReason } from './lib/scouting-metrics.ts';
+
+// Past Homerun Derby teams for the game's team picker, kept per warm instance (see cachedPastMiniGameTeams).
+const readPastMiniGameTeams = cachedPastMiniGameTeams();
 
 // A team can exist without a resolvable season/event yet (a newly-created team, or a season with
 // no featured event). Rather than a hard 404, return a friendly "coming soon" payload the client
@@ -33,7 +37,10 @@ async function comingSoon(reason, context) {
     } : null,
     catalog: catalog ? publicCatalog(catalog) : null,
     // The Homerun Derby still shows on the coming-soon screen when this season has a roster.
-    miniGame: { roster: context?.season ? effectiveRoster({ teamKey:context.teamKey, seasonKey:context.seasonKey, season:context.season }) : [] },
+    miniGame: {
+      roster: context?.season ? effectiveRoster({ teamKey:context.teamKey, seasonKey:context.seasonKey, season:context.season }) : [],
+      pastTeams: await readPastMiniGameTeams(catalog, context || {}, readSeason),
+    },
   });
 }
 
@@ -214,7 +221,11 @@ export default async function handler(req) {
   snap.catalog = publicCatalog(catalog);
   // Homerun Derby roster for this team + season — from the LIVE season record (not an archive
   // bundle): it's game config an admin can keep editing after a season completes.
-  snap.miniGame = { roster: effectiveRoster({ teamKey:context.teamKey, seasonKey:context.seasonKey, season }) };
+  // `pastTeams` adds every other completed season's roster for the game's team picker.
+  snap.miniGame = {
+    roster: effectiveRoster({ teamKey:context.teamKey, seasonKey:context.seasonKey, season }),
+    pastTeams: await readPastMiniGameTeams(catalog, context, readSeason),
+  };
   snap.scoutingReports = (await listScoutingReports(scope))
     .filter(report => !scoutingReportStaleReason(report, snap.config.gameChangerTeams || {}, season.teamConfig?.scoutingIdentityRev));
   // No HTTP caching: during the active season, score overrides must appear immediately; after

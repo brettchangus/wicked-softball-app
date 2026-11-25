@@ -35,7 +35,7 @@ Built with vanilla JavaScript and Netlify Functions. Team and season data are co
 
 | | | |
 |:-:|:-:|:-:|
-| <img src="docs/media/12-past-tournament.png" width="250" alt="A completed tournament's results"><br>**Past tournaments** | <img src="docs/media/14-derby-pitch.png" width="250" alt="Home Run Derby mini-game"><br>**Home Run Derby** | <img src="docs/media/15-derby-scores.png" width="250" alt="Home Run Derby high scores"><br>**Team leaderboard** |
+| <img src="docs/media/12-past-tournament.png" width="250" alt="A completed tournament's results"><br>**Past tournaments** | <img src="docs/media/14-derby-pitch.png" width="250" alt="Home Run Derby mini-game"><br>**Home Run Derby** | <img src="docs/media/15-derby-scores.png" width="250" alt="Home Run Derby high scores"><br>**High scores** |
 
 <img src="docs/media/16-desktop.png" alt="The dashboard at desktop width">
 
@@ -60,7 +60,7 @@ http://localhost:3077.
 - **Game-day dashboard:** Swipe through upcoming pool games and the bracket winning path, with opponents, start times, fields, weather, and scouting links.
 - **Standings and bracket outlook:** Follow pool records, runs scored and allowed, bracket assignments, and projected paths as tournament results arrive.
 - **Tournament history:** Browse schedules, scores, standings, brackets, and placements from completed tournaments and seasons.
-- **Homerun Derby:** Play with a roster configured for the selected season. Each season keeps its own leaderboard, including after the season is completed.
+- **Homerun Derby:** Play with the selected season's roster or a completed season's team. Every team and season shares one high-score chart.
 - **Score alerts:** Opt in to in-page or web-push notifications for individual games. Push notifications require additional site configuration.
 - **Multi-team administration:** Create teams and seasons, configure tournaments and rosters, manage results, and choose which season appears on the default route.
 - **Shared opponent directory:** Reuse verified team identities and seasonal GameChanger profiles across tournaments, with explicit matching and safe deletion.
