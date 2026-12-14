@@ -146,7 +146,7 @@ test('pending AST registered teams can be linked before their provider ids are p
     featuredEventKey:scope.eventKey,
     events:{ [scope.eventKey]:{ key:scope.eventKey, providerRef:'ast-event', config:{} } } });
   const pending = { meta:{ schedulePending:true, providerTeamId:'mine', dates:['2026-10-10'],
-    ast:{ teamName:'Wicked Elite - Agar', teams:['Wicked Elite-Agar', 'Batbusters Harrison 10U'] } },
+    ast:{ teamName:'Example Stars - Lane', teams:['Example Stars-Lane', 'Batbusters Harrison 10U'] } },
     pools:{}, brackets:[] };
   await writeStructure('ast-event', pending, scope);
   const post = async body => {
@@ -162,7 +162,7 @@ test('pending AST registered teams can be linked before their provider ids are p
   assert.equal((await readSeason(scope.teamKey, scope.seasonKey)).events[scope.eventKey].config
     .gameChangerTeams['name:batbustersharrison10u'], url);
   const published = { meta:{ schedulePending:false, providerTeamId:'mine' },
-    pools:{ A:{ teams:[{ id:'mine', name:'Wicked Elite - Agar' },
+    pools:{ A:{ teams:[{ id:'mine', name:'Example Stars - Lane' },
       { id:'opponent-id', name:'Batbusters Harrison 10U' }] } }, brackets:[] };
   await writeStructure('ast-event', published, scope);
   const publicSnap = await (await snapshot(new Request(`http://localhost/api/snapshot?team=${scope.teamKey}&season=${scope.seasonKey}`))).json();

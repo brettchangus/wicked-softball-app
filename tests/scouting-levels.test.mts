@@ -39,9 +39,9 @@ test('identity checks use the tournament age before the team Age setting',()=>{
 });
 test('a scorebook id is never replaced by a name match',()=>{
   const links={t1:'https://web.gc.com/teams/linked1',t2:'https://web.gc.com/teams/linked2'};
-  const own={name:'Wicked 10B',publicId:'ours'};
-  assert.equal(knownOpponentPublicId({opponent:'Wicked 10B',opponentPublicId:'other-wicked'},{own,links,candidateNames:{}}),'other-wicked');
-  assert.equal(knownOpponentPublicId({opponent:'Wicked 10B',opponentPublicId:null},{own,links,candidateNames:{}}),'ours');
+  const own={name:'Example 10B',publicId:'ours'};
+  assert.equal(knownOpponentPublicId({opponent:'Example 10B',opponentPublicId:'other-wicked'},{own,links,candidateNames:{}}),'other-wicked');
+  assert.equal(knownOpponentPublicId({opponent:'Example 10B',opponentPublicId:null},{own,links,candidateNames:{}}),'ours');
   assert.equal(knownOpponentPublicId({opponent:'Hawks',opponentPublicId:null},{own,links,candidateNames:{t1:'Hawks'}}),'linked1');
   assert.equal(knownOpponentPublicId({opponent:'Hawks',opponentPublicId:null},{own,links,candidateNames:{t1:'Hawks',t2:'Hawks'}}),null);
 });

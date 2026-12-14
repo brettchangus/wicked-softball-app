@@ -7,7 +7,7 @@ import { extractBracketGames } from '../netlify/functions/lib/scores.js';
 const bracket = { bracket:{ roundSets:[{ index:3, rounds:[{ games:[{
   _key:'g1', gameNo:1, topSeed:4, botSeed:5, topSeedDisplay:4, botSeedDisplay:5,
   topTeam:{ teamID:'0', label:'10U Pool P -  4th Overall' },
-  botTeam:{ teamID:'example-team', label:'Wicked Elite - Agar' },
+  botTeam:{ teamID:'example-team', label:'Example Stars - Lane' },
 }] }] }] } };
 
 test('assignedTeamId drops only NorCal\'s unassigned-slot id', () => {

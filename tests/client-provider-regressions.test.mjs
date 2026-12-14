@@ -39,9 +39,9 @@ test('plain frame fallback keeps assigned teams and provider seed labels',()=>{
     bracketGameScore:()=>null, btSlot:team=>`<div>${team.name}</div>`, bktGameHeader:()=>'',
     fmtFrameTime:()=>'', trophyIcon:()=>'', historyEsc:v=>String(v).replaceAll('<','&lt;')
   });
-  assert.equal(render('panel',[{gameNo:1,round:1,topId:'wicked',topName:'[1] Wicked Elite',
+  assert.equal(render('panel',[{gameNo:1,round:1,topId:'wicked',topName:'[1] Example Stars',
     botId:null,botName:'Bracket A 1st Place'}],[],1,'championship'),true);
-  assert.match(panel.innerHTML,/\[1\] Wicked Elite/);
+  assert.match(panel.innerHTML,/\[1\] Example Stars/);
   assert.match(panel.innerHTML,/Bracket A 1st Place/);
 });
 test('placement trees fit wrapped cards and connect their centers after sizing changes',()=>{
@@ -234,7 +234,7 @@ test('an assigned multi-tier bracket frame names our next game and its possible 
   // NorCal Gold/Silver/Bronze: the frame is filled in Saturday night, before any live bracket games.
   const gold={ level:'gold', frame:[
     { gameNo:2, topSeed:3, topId:'red', topName:'Burlingame Red', botSeed:6, botId:'rp', botName:'Rohnert Park' },
-    { gameNo:4, time:'2026-10-18T13:15:00', topGame:2, botSeed:2, botId:'ours', botName:'Wicked Elite' },
+    { gameNo:4, time:'2026-10-18T13:15:00', topGame:2, botSeed:2, botId:'ours', botName:'Example Stars' },
   ] };
   const globals={ BRACKET_ONLY:false, MY_ID:'ours', BRACKETS:[{ level:'silver', frame:[{ gameNo:1, topId:'x', botId:'y' }] }, gold, { level:'bronze', frame:[] }],
     BRACKET_SEEDED:{}, bracketGameData:{} };
@@ -269,25 +269,25 @@ test('bracket slots offer an inline Scout link instead of the GameChanger logo',
 test('Next Game leaves GameChanger links in the record column',()=>{
   const render=client('nextTeamNameHtml',{
     gameChangerLinkHtml:id=>`<a class="gc-team-link" href="/${id}">GC</a>`,
-    gameChangerLocationHtml:(id,name)=>id==='wicked' && name==='Wicked Elite - Agar'
-      ? '<span class="team-location">Agar · Example City, CA</span>' : ''
+    gameChangerLocationHtml:(id,name)=>id==='wicked' && name==='Example Stars - Lane'
+      ? '<span class="team-location">Lane · Example City, CA</span>' : ''
   });
-  assert.equal(render('<a class="nxt-link">Wicked Elite</a>', 'wicked', 'Wicked Elite - Agar'),
-    '<span class="nxt-team-name-line"><a class="nxt-link">Wicked Elite</a></span><span class="team-location">Agar · Example City, CA</span>');
+  assert.equal(render('<a class="nxt-link">Example Stars</a>', 'wicked', 'Example Stars - Lane'),
+    '<span class="nxt-team-name-line"><a class="nxt-link">Example Stars</a></span><span class="team-location">Lane · Example City, CA</span>');
   assert.match(source, /\.nxt-team-name-line\{display:block;\}/);
 });
 
 test('coach and GameChanger location share one escaped secondary line',()=>{
   const render=client('gameChangerLocationHtml',{
-    GAMECHANGER_LOCATIONS:{ wicked:{ city:'Redwood <City>', state:'CA' } },
+    GAMECHANGER_LOCATIONS:{ wicked:{ city:'Sample <City>', state:'CA' } },
     // A team the server resolved (admin edits → provider → GameChanger) uses those parts as-is.
     TEAM_DISPLAY:{ resolved:{ name:'Storm', coach:'', city:'Reno', state:'NV', providerName:'Storm 10B - Reno' },
       edited:{ name:'Storm', coach:'Reyes', city:'', state:'', providerName:'Delta Storm - Alvarez' } },
-    splitRosterName:client('splitRosterName'), MY_ID:'wicked', AST_TEAM_NAME:'Wicked Elite-Agar',
+    splitRosterName:client('splitRosterName'), MY_ID:'wicked', AST_TEAM_NAME:'Example Stars-Lane',
     historyEsc:value=>String(value).replaceAll('<','&lt;').replaceAll('>','&gt;')
   });
-  assert.equal(render('wicked', 'Wicked Elite - Agar'), '<span class="team-location">Agar · Redwood &lt;City&gt;, CA</span>');
-  assert.equal(render('wicked', 'Wicked Elite'), '<span class="team-location">Agar · Redwood &lt;City&gt;, CA</span>');
+  assert.equal(render('wicked', 'Example Stars - Lane'), '<span class="team-location">Lane · Sample &lt;City&gt;, CA</span>');
+  assert.equal(render('wicked', 'Example Stars'), '<span class="team-location">Lane · Sample &lt;City&gt;, CA</span>');
   assert.equal(render('missing', 'Example Outlaws-Avina'), '<span class="team-location">Avina</span>');
   assert.equal(render('missing'), '');
   assert.equal(render('resolved', 'Storm 10B - Reno'), '<span class="team-location">Reno, NV</span>');
@@ -298,7 +298,7 @@ test('short names and badge colors resolve a team from the tournament being draw
   const display={ edited:{ name:'Nor-Cal Storm', providerName:'San Bruno Storm 10B - Lee' } };
   const short=client('shortTeam',{ TEAM_DISPLAY:display });
   assert.equal(short('Nor-Cal Storm - Lee','edited'),'Nor-Cal Storm');   // not re-split on the dash
-  assert.equal(short('Wicked 10B - Example City','unknown'),'Wicked');
+  assert.equal(short('Example 10B - Example City','unknown'),'Example');
   assert.equal(short('Example Blaze 10B'),'Example Blaze');
   const color=client('teamBadgeColor',{ TEAM_DISPLAY:display });
   assert.equal(color('edited','Nor-Cal Storm - Lee'),color('edited','San Bruno Storm 10B - Lee'));          // follows the provider name
@@ -396,7 +396,7 @@ test('admin keeps the season a save/delete returned over an older read, then yie
 // admin.html Games card: no list until a search or Show all, and an empty state that says why.
 test('admin Games card waits for a search or Show all and explains each empty state',()=>{
   const el={ gameFilter:{ value:'' }, gamesShowAll:{ textContent:'', disabled:false }, games:{ innerHTML:'' }, gamesCollapsedSummary:{ textContent:'' } };
-  const game={ key:'g1', top:'Wicked Elite', bot:'Example Queens', where:'Pool A', time:'2026-10-17T13:20:00' };
+  const game={ key:'g1', top:'Example Stars', bot:'Example Queens', where:'Pool A', time:'2026-10-17T13:20:00' };
   const globals={ $:sel=>el[sel.slice(1)], GAMES:[], GAMES_SHOW_ALL:false, CTX:{ eventKey:'foo' },
     SNAP:{ meta:{}, results:{} }, overrides:()=>({}), streamLinks:()=>({}), fmtTime:()=>'Sat 1:20 PM',
     esc:v=>String(v).replaceAll('<','&lt;') };
@@ -474,7 +474,7 @@ test('coming-soon roster entries split "Team-Coach" and keep names without a coa
   assert.deepEqual({...split('Bay Area Blaze 10U')},{team:'Bay Area Blaze 10U',coach:''});
   const display=client('displayTeamName',{splitRosterName:split,historyEsc:value=>String(value),
     TEAM_DISPLAY:{ opp:{ name:'Storm' } }});
-  assert.equal(display('Wicked Elite - Agar'),'Wicked Elite');
+  assert.equal(display('Example Stars - Lane'),'Example Stars');
   assert.equal(display('Delta Storm - Alvarez','opp'),'Storm');
   assert.equal(display('Delta Storm - Alvarez','other'),'Delta Storm');
 });
@@ -484,18 +484,18 @@ test('pending-schedule standings show 0–0 and list Wicked first among register
     splitRosterName:client('splitRosterName'), comingSoonTown:()=>'',
     registeredTeamIsOurs:client('registeredTeamIsOurs',{splitRosterName:client('splitRosterName')}),
     historyEsc:value=>String(value), MY_ID:'wicked', TEAM_DISPLAY:{},
-    gameChangerLocationHtml:id=>id==='wicked' ? '<span class="team-location">Agar · Example City, CA</span>'
+    gameChangerLocationHtml:id=>id==='wicked' ? '<span class="team-location">Lane · Example City, CA</span>'
       : id==='name:exampleoutlawsavina' ? '<span class="team-location">Avina · Example, CA</span>' : '',
     gameChangerRecordHtml:id=>id==='wicked' ? '8–2' : id==='name:exampleoutlawsavina' ? '<a href="/gc">5–1</a>' : '—'
   });
-  const html=render({ast:{teamName:'Wicked Elite-Agar',teams:[
-    'Example Outlaws-Avina','Wicked Elite-Agar','Example Banshees-Rivas'
-  ]}}, {name:'Wicked Elite'});
+  const html=render({ast:{teamName:'Example Stars-Lane',teams:[
+    'Example Outlaws-Avina','Example Stars-Lane','Example Banshees-Rivas'
+  ]}}, {name:'Example Stars'});
   assert.match(html, /<li class="cs-team is-us"><span class="cs-team-num">1<\/span>/);
   assert.doesNotMatch(html, /Our team|cs-us/);
-  assert.ok(html.indexOf('Wicked Elite') < html.indexOf('Example Outlaws'));
+  assert.ok(html.indexOf('Example Stars') < html.indexOf('Example Outlaws'));
   assert.equal((html.match(/<span class="cs-team-wl">0–0<\/span>/g) || []).length, 3);
-  assert.match(html, /Wicked Elite[\s\S]*?<span class="cs-team-record">8–2<\/span>/);
+  assert.match(html, /Example Stars[\s\S]*?<span class="cs-team-record">8–2<\/span>/);
   assert.match(html, /Example Outlaws[\s\S]*?<span class="cs-team-record"><a href="\/gc">5–1<\/a><\/span>/);
   assert.match(html, /Example Outlaws[\s\S]*?<span class="team-location">Avina · Example, CA<\/span>/);
   assert.doesNotMatch(html, /Coach Avina/);
@@ -504,9 +504,9 @@ test('pending-schedule standings show 0–0 and list Wicked first among register
   assert.match(html, /Example Banshees[\s\S]*?<span class="cs-team-record">—<\/span>/);
   assert.doesNotMatch(html, /gc-team-link/);
   const norcal = render({division:'10B/C',registeredTeams:[
-    {id:'opp',name:'Sample Storm - Smith'}, {id:'wicked',name:'Wicked Elite-Agar'}
+    {id:'opp',name:'Sample Storm - Smith'}, {id:'wicked',name:'Example Stars-Lane'}
   ]});
-  assert.ok(norcal.indexOf('Wicked Elite') < norcal.indexOf('Sample Storm'));
+  assert.ok(norcal.indexOf('Example Stars') < norcal.indexOf('Sample Storm'));
   assert.match(norcal, /data-registered-team="opp"/);
   assert.match(norcal, /Registered teams/);
   assert.match(norcal, /10B\/C/);
@@ -545,8 +545,8 @@ test('registered-team popup uses our team ID for Wicked GameChanger link',()=>{
   };
   const splitRosterName=client('splitRosterName');
   const globals={
-    PENDING_REGISTERED_META:{division:'10U',ast:{region:'South Bay',teamName:'Wicked Elite-Agar',teams:['Wicked Elite-Agar','Example Outlaws-Avina']}},
-    MY_ID:'example-team', MY_NAME:'Wicked Elite', AST_TEAM_NAME:'Wicked Elite-Agar', splitRosterName,
+    PENDING_REGISTERED_META:{division:'10U',ast:{region:'South Bay',teamName:'Example Stars-Lane',teams:['Example Stars-Lane','Example Outlaws-Avina']}},
+    MY_ID:'example-team', MY_NAME:'Example Stars', AST_TEAM_NAME:'Example Stars-Lane', splitRosterName,
     GAMECHANGER_TEAMS:{
       'example-team':'https://web.gc.com/teams/wicked-gc/roster',
       'name:exampleoutlawsavina':'https://web.gc.com/teams/benicia-gc/roster'
@@ -560,14 +560,14 @@ test('registered-team popup uses our team ID for Wicked GameChanger link',()=>{
   globals.setTeamModalHeader=client('setTeamModalHeader',globals);
   globals.teamModalLinksHtml=client('teamModalLinksHtml',globals);
   const show=client('showRegisteredTeam',globals);
-  show('Wicked Elite-Agar');
-  assert.equal(nodes.modalTitle.textContent,'Wicked Elite');
+  show('Example Stars-Lane');
+  assert.equal(nodes.modalTitle.textContent,'Example Stars');
   assert.match(nodes.modalBody.innerHTML, /href="https:\/\/web\.gc\.com\/teams\/wicked-gc\/team"/);
   assert.match(nodes.modalBody.innerHTML, /class="team-modal-links"/);
   assert.match(nodes.modalBody.innerHTML, /<span class="team-modal-link-label">GameChanger<\/span>/);
   assert.doesNotMatch(nodes.modalBody.innerHTML, /gc-team-link|gamechanger-logo/);
   assert.match(nodes.modalBody.innerHTML, /Tournament division: 10U/);
-  assert.match(nodes.modalLocation.innerHTML, /Agar · Example City, CA/);
+  assert.match(nodes.modalLocation.innerHTML, /Lane · Example City, CA/);
   assert.equal(nodes.modalLocation.hidden,false);
   assert.equal(nodes.modalSubtitle.hidden,false);
   assert.ok(subtitleClasses.has('has-location'));
@@ -579,7 +579,7 @@ test('registered-team popup uses our team ID for Wicked GameChanger link',()=>{
   assert.equal(nodes.modalTitle.textContent,'Example Outlaws');
   assert.match(nodes.modalBody.innerHTML, /href="https:\/\/web\.gc\.com\/teams\/benicia-gc\/team"/);
   assert.match(nodes.modalLocation.innerHTML, /Avina/);
-  assert.doesNotMatch(nodes.modalLocation.innerHTML, /Agar|Example City/);
+  assert.doesNotMatch(nodes.modalLocation.innerHTML, /Lane|Example City/);
   globals.PENDING_REGISTERED_META = {division:'10B/C', registeredTeams:[{id:'storm',name:'Storm - Smith'}]};
   client('showRegisteredTeam',globals)('storm');
   assert.equal(nodes.modalTitle.textContent,'Storm');
@@ -679,7 +679,7 @@ test('earlier games today stay on the Upcoming Games card, ahead of the next gam
 });
 // What the Upcoming Games page builders need, with the shared shell and scouting links wired in.
 function upcomingPageGlobals(TOURNAMENT,SCOUT_SUMMARIES){
-  const g={MY_ID:'us',MY_NAME:'Wicked Elite',historyEsc,TOURNAMENT,NXT_RECORD_HEADING:'<div class="heading"><span></span><span>W–L</span></div>',
+  const g={MY_ID:'us',MY_NAME:'Example Stars',historyEsc,TOURNAMENT,NXT_RECORD_HEADING:'<div class="heading"><span></span><span>W–L</span></div>',
     nextTeamRowHtml:(id,name,_r,proj)=>`<row ${id}${proj?' proj':''}>${name}</row>`,nextVenue:client('nextVenue',{TOURNAMENT}),
     scoutStripInner:client('scoutStripInner',{historyEsc}),SCOUT_SUMMARIES};
   g.scoutStrips=client('scoutStrips',g);
@@ -693,7 +693,7 @@ test('once the bracket is set, later pages follow our winning path with its poss
     {gameNo:1,topSeed:4,topId:'wv',topName:'West Valley',botSeed:5,botId:'cv',botName:'Example Valley'},
     {gameNo:2,topSeed:3,topId:'red',topName:'Burlingame Red',botSeed:6,botId:'rp',botName:'Rohnert Park'},
     {gameNo:3,topSeed:1,topId:'sc',topName:'San Carlos',botGame:1},
-    {gameNo:4,key:'k4',time:'2026-10-18T13:15:00',topGame:2,botSeed:2,botId:'us',botName:'Wicked Elite'},
+    {gameNo:4,key:'k4',time:'2026-10-18T13:15:00',topGame:2,botSeed:2,botId:'us',botName:'Example Stars'},
     {gameNo:5,key:'k5',time:'2026-10-18T14:40:00',fac:'Parkside Middle School',field:'South',topGame:3,botGame:4},
   ];
   const g=upcomingPageGlobals(TOURNAMENT,[{id:'sc',name:'San Carlos'},{id:'cv',name:'Example Valley'},{id:'red',name:'Burlingame Red'}]);
@@ -732,7 +732,7 @@ test('the next live bracket game takes its opponent feed from the frame, so its 
   // NorCal's live G4 has our team but no feeds; the frame says the other side is the Winner of G2.
   const frame=[
     {gameNo:2,topSeed:3,topId:'red',topName:'Burlingame Red',botSeed:6,botId:'rp',botName:'Rohnert Park'},
-    {gameNo:4,topGame:2,botSeed:2,botId:'us',botName:'Wicked Elite'},
+    {gameNo:4,topGame:2,botSeed:2,botId:'us',botName:'Example Stars'},
   ];
   const live={gameNo:4,key:'k4',time:'2026-10-18T13:15:00',topSeed:null,topId:null,topName:null,botSeed:'2',botId:'us',status:null};
   const game=client('bracketGameWithFrame')(frame[1],live);
@@ -755,14 +755,14 @@ test('a single scouting report keeps the full-width strip with its note',()=>{
 test('later Upcoming Games pages list the visitor first and link scouting only when a report exists',()=>{
   const TOURNAMENT={venue:{city:'San Bruno, CA',name:'Parkside Middle School',mapsUrl:'https://maps.example/park'}};
   const page=client('upcomingPage',upcomingPageGlobals(TOURNAMENT,[{id:'cv',name:'Example Valley Club'}]));
-  const home=page({key:'g2',t:'2026-10-17T14:40:00',hid:'us',aid:'cv',hn:'Wicked Elite',an:'Example Valley Club',facName:'San Bruno City Park',field:'D2'});
+  const home=page({key:'g2',t:'2026-10-17T14:40:00',hid:'us',aid:'cv',hn:'Example Stars',an:'Example Valley Club',facName:'San Bruno City Park',field:'D2'});
   assert.equal(home.meta,'Sat, Oct 17  ·  2:40 PM');
   assert.equal(home.wx,'2026-10-17T14:40:00');
   assert.ok(home.html.indexOf('<row cv>')<home.html.indexOf('<row us>'));   // we're home: listed second
   assert.match(home.html,/data-game="g2"/);
   assert.match(home.html,/San Bruno City Park · D2/);
   assert.match(home.html,/data-scout-open="cv"/);
-  const away=page({key:'g3',t:'2026-10-17T17:20:00',hid:'sb',aid:'us',hn:'Example Select B',an:'Wicked Elite'});
+  const away=page({key:'g3',t:'2026-10-17T17:20:00',hid:'sb',aid:'us',hn:'Example Select B',an:'Example Stars'});
   assert.ok(away.html.indexOf('<row us>')<away.html.indexOf('<row sb>'));   // we're away: listed first
   assert.match(away.html,/Parkside Middle School/);                          // no facility: tournament venue
   assert.doesNotMatch(away.html,/data-scout-open/);

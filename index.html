@@ -1214,7 +1214,7 @@ const liveScores = {};
 const teamRecords = {}; // id → {w, l, t}  (in-tournament pool record; t = ties)
 const teamSeason = {};  // id → "W-L" or "W-L-T" overall/season record (live, from API overallRecord)
 let wickedRank = null;  // Wicked's live CA-NorCal teamRanking
-// True if the name already shows the level (e.g. "Wicked 10B", "WV Slammers 10U B"),
+// True if the name already shows the level (e.g. "Example 10B", "WV Slammers 10U B"),
 // so we only badge teams whose name lacks it (e.g. "Marin Tremors 10U Black").
 const nameHasLevel = (name, lvl) => new RegExp(`\\b\\d{1,2}\\s*U?\\s*-?\\s*${lvl}\\b`, 'i').test(name || '');
 // The level letter to badge beside a team, or '' for none. Judged against the name ON SCREEN:

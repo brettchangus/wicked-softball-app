@@ -64,7 +64,7 @@ test('team names match across tournaments only with the same team and coach',()=
   assert.ok(!sameTeamName('Mischief - Diego','Example Mischief 10C'));
   assert.ok(!sameTeamName('Example Gold 2016','Example Gold 2017'));
   // A class or a team number stays part of the name, so sister teams never match.
-  assert.ok(!sameTeamName('Wicked 10B','Wicked 10C'));
+  assert.ok(!sameTeamName('Example 10B','Example 10C'));
   assert.ok(!sameTeamName('Example Black - Sal','Example Black 10C - Sal'));
   assert.ok(!sameTeamName('Lightning 12','Lightning 14'));
 });

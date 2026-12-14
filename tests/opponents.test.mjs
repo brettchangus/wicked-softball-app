@@ -110,23 +110,23 @@ test('recent results rename an opponent only in the tournament where it was edit
 
 test('a registered-team list prints edited names without changing the names it is keyed by', () => {
   const pending = { meta:{ schedulePending:true, providerTeamId:'mine',
-    ast:{ teamName:'Wicked Elite-Agar', teams:['Wicked Elite-Agar', 'Example City A Example Opponents A-Avina', 'Dublin Banshees-Rivas'] } },
+    ast:{ teamName:'Example Stars-Lane', teams:['Example Stars-Lane', 'Example City A Example Opponents A-Avina', 'Dublin Banshees-Rivas'] } },
     pools:{}, brackets:[] };
   const display = teamDisplayMap(pending, { 'name:examplecityaexampleopponentsaavina':{ name:'Example Opponents A', coach:'Hill' },
     'name:dublinbansheesrivas':{ city:'Dublin' } });
   assert.deepEqual(registeredTeamLabels(pending.meta.ast.teams, display),
-    ['Wicked Elite-Agar', 'Example Opponents A - Hill', 'Dublin Banshees-Rivas']);
+    ['Example Stars-Lane', 'Example Opponents A - Hill', 'Dublin Banshees-Rivas']);
   assert.deepEqual(pending.meta.ast.teams[1], 'Example City A Example Opponents A-Avina');
   // Once published, the same list is matched to the teams' ids by provider name; a name two
   // teams share is left alone.
-  const published = { meta:{ providerTeamId:'mine' }, pools:{ A:{ teams:[{ id:'mine', name:'Wicked Elite-Agar' },
+  const published = { meta:{ providerTeamId:'mine' }, pools:{ A:{ teams:[{ id:'mine', name:'Example Stars-Lane' },
     { id:'b', name:'Example City A Example Opponents A-Avina' }, { id:'s1', name:'Same Team' }, { id:'s2', name:'Same Team' }] } }, brackets:[] };
   const shown = teamDisplayMap(published, { b:{ name:'Example Opponents A' }, s1:{ name:'First' } });
   assert.deepEqual(registeredTeamLabels(['Example City A Example Opponents A-Avina', 'Same Team', 'Unknown'], shown),
     ['Example Opponents A - Avina', 'Same Team', 'Unknown']);
   assert.match(buildScheduleContext({ meta:{ ...pending.meta,
     ast:{ ...pending.meta.ast, teams:registeredTeamLabels(pending.meta.ast.teams, display) } } }),
-    /Registered teams, 3: Wicked Elite-Agar; Example Opponents A - Hill; Dublin Banshees-Rivas/);
+    /Registered teams, 3: Example Stars-Lane; Example Opponents A - Hill; Dublin Banshees-Rivas/);
 });
 
 test('chat and push resolve a team from the same saved GameChanger location the snapshot uses', async () => {
@@ -144,11 +144,11 @@ test('chat and push resolve a team from the same saved GameChanger location the 
 });
 
 test('a roster suffix that is the team\'s city is not shown as its coach', () => {
-  const ours = resolveTeamDisplay('Wicked 10B - Redwood City', { provider:{ city:'Redwood City', state:'CA' } });
+  const ours = resolveTeamDisplay('Example 10B - Sample City', { provider:{ city:'Sample City', state:'CA' } });
   assert.equal(ours.coach, '');
   assert.equal(ours.defaults.coach, '');
   // Untouched names keep the provider's full label, so two teams told apart by suffix stay distinct.
-  assert.equal(ours.label, 'Wicked 10B - Redwood City');
+  assert.equal(ours.label, 'Example 10B - Sample City');
   // No known city: the suffix is still treated as the coach, and a city override turns it off.
   assert.equal(resolveTeamDisplay('Example Club 10B - Gilroy').coach, 'Gilroy');
   assert.equal(resolveTeamDisplay('Example Club 10B - Gilroy', { override:{ city:'gilroy' } }).coach, '');
@@ -245,7 +245,7 @@ test('a known city and state reach the GameChanger search and count as a city ma
 });
 
 test('NorCal setup stamps each team\'s home city and state from its profile', async () => {
-  assert.deepEqual(teamLocationFrom({ info:{ city:' Redwood City ', state:'CA' } }), { city:'Redwood City', state:'CA' });
+  assert.deepEqual(teamLocationFrom({ info:{ city:' Sample City ', state:'CA' } }), { city:'Sample City', state:'CA' });
   assert.equal(teamLocationFrom({ info:{ name:'No Location' } }), null);
   const { fetchJson } = splitFixture();
   const built = await buildStructure('evt', { myId:'ours', divisionIds:['divB', 'divC'], fetchJson, geocodeFn:noGeocode,

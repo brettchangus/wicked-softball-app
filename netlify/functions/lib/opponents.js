@@ -60,7 +60,7 @@ export function normalizeOpponentFields(input = {}) {
 // (NorCal profile location, roster-name coach, `providerLevel` or the class in its name), then the
 // linked GameChanger profile's location. The class is display-only: bracket membership and
 // seeding always follow the provider's own level.
-// The text after the dash in a roster name is not always a coach ("Wicked 10B - Redwood City"),
+// The text after the dash in a roster name is not always a coach ("Example 10B - Sample City"),
 // so it is dropped as a coach when it is the team's own city.
 export function resolveTeamDisplay(providerName, { override = null, provider = null, gameChanger = null, providerLevel = '', directoryTeam = null } = {}) {
   const parts = splitRosterName(providerName);
