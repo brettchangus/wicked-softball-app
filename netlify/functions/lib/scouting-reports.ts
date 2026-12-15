@@ -227,7 +227,7 @@ export async function setScoutingIdentity(context:Raw,body:Raw){
   let identity:Raw|null=null;
   if(level&&!reason)return {error:'Enter the reason or identity evidence for this classification.'};
   if(level==='provider'){
-    const teamId=/^https:\/\/norcal\.registerplay\.com\/pages\/team\/detail\/(\d+)(?:[/?#]|$)/i.exec(String(body.source||''))?.[1];
+    const teamId=/^https:\/\/(?:norcal\.registerplay\.com|(?:www\.)?norcalusasoftball\.com)\/pages\/team\/detail\/(\d+)(?:[/?#]|$)/i.exec(String(body.source||''))?.[1];
     if(!teamId)return {error:'Enter a NorCal team profile URL.'};
     const [profile,stats]=await Promise.all([fetchTeamProfile(teamId),fetchTeamStats(teamId)]);
     const expectedAge=scoutingAge(context.event,context.team,game.opponent);
