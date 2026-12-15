@@ -165,7 +165,7 @@ async function captureShots() {
     await shot(page, '10-championship-day.png');
 
     // Scouting report for the championship opponent, from the Upcoming Games card.
-    await tap(page, '#nextGameCard .scout-strip');
+    await tap(page, '#nxtPage0 .scout-strip');
     await page.waitForSelector('#scoutModal .sr-tabs');
     await page.evaluate(() => document.fonts.ready);
     await pause(page, 500);
@@ -255,7 +255,7 @@ async function captureVideo() {
   await pause(page, 1600);
   // Scouting report for the opponent we're playing now.
   await scrollTo(page, '#nextGameCard', { smooth:true });
-  await tap(page, '#nextGameCard .scout-strip', v);
+  await tap(page, '#nxtPage0 .scout-strip', v);
   await page.waitForSelector('#scoutModal .sr-tabs');
   await pause(page, 1500);
   await page.evaluate(() => document.getElementById('scoutScroll').scrollBy({ top:480, behavior:'smooth' }));
